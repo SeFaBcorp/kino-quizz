@@ -66,6 +66,11 @@ window.addEventListener('load',function(){
   changeUsername:function(name){return call('/api/username','POST',{username:name})},
   mediaInfo:function(url){return call('/api/media-info?url='+encodeURIComponent(url),'GET')},
   listAdmins:function(){return call('/api/admins','GET')},
+  friends:function(){return call('/api/friends','GET')},
+  friendSearch:function(q){return call('/api/friends/search?q='+encodeURIComponent(q),'GET')},
+  friendAdd:function(u){return call('/api/friends/add','POST',{username:u})},
+  friendRemove:function(u){return call('/api/friends/remove','POST',{username:u})},
+  ping:function(){return call('/api/friends/ping','POST',{})},
   addAdmin:function(email){return call('/api/admins','POST',{email:email})},
   removeAdmin:function(uid){return call('/api/admins/remove','POST',{uid:uid})},
   refreshNews:function(){return call('/api/news/refresh','POST',{})}

@@ -1,3 +1,16 @@
+# KinoQuiz v16
+
+## What changed in v16 (phones, safety, friends, news)
+- **Game mode like Kahoot.** Pressing Play opens the real browser full screen (Android, iPad, desktop). iPhone Safari has no full-screen API, so the game also hides every menu and shows only a slim top bar (progress, ⛶, ✕). For a true full screen on iPhone: Share -> *Add to Home Screen*, then open KinoQuiz from the icon (`manifest.webmanifest` + icons are included; a hint is shown on iPhones).
+- **"Are you sure?" before leaving.** Menu taps, logout, the browser Back button / iPhone swipe-back, and closing the tab all ask first while a game is running or a quiz is being written. Delete buttons (quiz, news, product, friend, avatar) ask too. Tapping outside the login window no longer closes it when something is typed.
+- **Nothing is lost.** The quiz studio auto-saves a draft on this device (typing, added questions, media slots; picked files must be chosen again) and restores it with a "Draft restored" bar. A running game is saved after every answer: **Resume your game** appears on Home and Quiz.
+- **Question shuffle** switch on the Quiz and Lobby pages (order inside every round).
+- **Uploaded files are visible to everyone.** With the server on, a file is never kept only on the creator's phone any more: the upload waits for the server or says so, saving a quiz with a device-only file is refused, and an unavailable file shows a clear note instead of silently disappearing.
+- **Friends.** Only logged-in members can search; only registered usernames are found (no e-mails are ever shown). Friends are stored on the server (`/api/friends...`, collections `friends`, `presence`, not readable from the browser) and show a green dot when online. Players sitting on the same device are added under "Add a player on this device".
+- **News like afisha.uz.** Card grid with pictures, category tabs: Marvel, DC, Premieres, Actors, Awards, Casting, Festivals, Football, Formula 1. New feeds: Marvel and DC (Google News search) and BBC Sport Football / F1. Everything is translated to Uz/Ru/En by the AI and shown in the chosen language. `NEWS_IMAGES=0` turns pictures off.
+- Fixed: the page asked for a file that does not exist (`firebase-bridge.js`); old duplicate pages (v10 `index.html`, `index (1).html`) removed - the live site is `public/index.html`.
+- **Owners:** set `OWNER_EMAILS=egabehruz0@gmail.com,dilshodabdurahimov12@gmail.com` in Render (check the first address is spelled exactly like the real Gmail, otherwise that account shows as a guest).
+
 # KinoQuiz v15
 
 One Node server (`index.js`) does everything: it serves the website (`public/`), the account API, the Telegram bot,

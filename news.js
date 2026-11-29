@@ -8,7 +8,8 @@
    Stories an admin deletes never come back (their ids are remembered in newsMeta/seen). */
 import crypto from 'crypto';
 
-const CATS = ['premieres', 'actors', 'awards', 'casting', 'festivals'];
+const CATS = ['premieres', 'actors', 'awards', 'casting', 'festivals', 'marvel', 'dc', 'football', 'f1'];
+const SPORT = ['football', 'f1'];
 const gnews = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:3d')}&hl=en-US&gl=US&ceid=US:en`;
 // IMDb has no public RSS feed, so IMDb News and Screen Daily are read through Google News' RSS search.
 // You can replace the whole list with the NEWS_FEEDS environment variable: [{"name":"..","url":"..","site":".."}]
@@ -18,6 +19,12 @@ const DEFAULT_FEEDS = [
   { name: 'The Hollywood Reporter', site: 'https://www.hollywoodreporter.com', url: 'https://www.hollywoodreporter.com/feed/' },
   { name: 'IMDb News', site: 'https://www.imdb.com/news/', url: gnews('site:imdb.com/news') },
   { name: 'Screen Daily', site: 'https://www.screendaily.com', url: gnews('site:screendaily.com') },
+  // Marvel and DC get their own feeds (every story is filed under that category)
+  { name: 'Marvel news', site: 'https://www.marvel.com', url: gnews('Marvel Studios OR MCU OR Avengers'), cat: 'marvel' },
+  { name: 'DC news', site: 'https://www.dc.com', url: gnews('DC Studios OR DCU OR Batman OR Superman'), cat: 'dc' },
+  // Sports: football and Formula 1
+  { name: 'BBC Sport Football', site: 'https://www.bbc.com/sport/football', url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', cat: 'football' },
+  { name: 'BBC Sport F1', site: 'https://www.bbc.com/sport/formula1', url: 'https://feeds.bbci.co.uk/sport/formula1/rss.xml', cat: 'f1' },
 ];
 
 /* ---------- tiny RSS / Atom parser (no dependencies) ---------- */
@@ -42,7 +49,11 @@ function parseFeed(xml) {
     const date = isNaN(d) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
     let about = clean(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content:encoded') || tag(b, 'content')).slice(0, 600);
     if (about.toLowerCase().startsWith(title.toLowerCase().slice(0, 40))) about = '';   // Google News repeats the headline
-    out.push({ title, about, url: link, date });
+    let img = '';
+    const im = /<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["']/i.exec(b) || /<enclosure[^>]+url=["']([^"']+)["'][^>]*type=["']image/i.exec(b)
+      || /<enclosure[^>]+type=["']image[^>]+url=["']([^"']+)["']/i.exec(b) || /<img[^>]+src=["']([^"']+)["']/i.exec(decodeEntities(b));
+    if (im) { const u = decodeEntities(im[1]); if (/^https:\/\//i.test(u) && u.length < 500) img = u; }
+    out.push({ title, about, url: link, date, img });
   }
   return out;
 }
@@ -53,11 +64,11 @@ export function setupNews({ app, db, needUser, wrap, allow, provider, key, model
     try {
       const f = JSON.parse(env.NEWS_FEEDS);
       if (Array.isArray(f) && f.length) FEEDS = f.filter(x => x && x.name && /^https?:\/\//.test(x.url))
-        .map(x => ({ name: String(x.name), url: x.url, site: x.site || new URL(x.url).origin }));
+        .map(x => ({ name: String(x.name), url: x.url, site: x.site || new URL(x.url).origin, cat: CATS.includes(x.cat) ? x.cat : undefined }));
     } catch { console.error('NEWS_FEEDS is not valid JSON - using the default feeds'); }
   }
   const REFRESH_MIN = Math.max(15, Number(env.NEWS_REFRESH_MIN || 60));
-  const MAX_PER_SOURCE = Math.min(20, Math.max(1, Number(env.NEWS_MAX_PER_SOURCE || 8)));
+  const MAX_PER_SOURCE = Math.min(20, Math.max(1, Number(env.NEWS_MAX_PER_SOURCE || 6)));
   const KEEP_DAYS = Math.max(3, Number(env.NEWS_KEEP_DAYS || 30));
   const ENABLED = env.NEWS_ENABLED !== '0';
 
@@ -87,10 +98,12 @@ export function setupNews({ app, db, needUser, wrap, allow, provider, key, model
 
   const SYSTEM = `You translate movie and TV news for KinoQuiz, a cinema website. The input is a JSON array of {i, title, summary}.
 Return ONLY a JSON array (no markdown, no commentary) with one object per input item:
-{"i":<same i>,"relevant":true|false,"cat":"premieres|actors|awards|casting|festivals","uz":{"title":"","about":""},"ru":{"title":"","about":""},"en":{"title":"","about":""}}
+{"i":<same i>,"relevant":true|false,"cat":"premieres|actors|awards|casting|festivals|marvel|dc|football|f1","uz":{"title":"","about":""},"ru":{"title":"","about":""},"en":{"title":"","about":""}}
 Rules:
-- relevant=false only if the story has nothing to do with film, TV, streaming or the people who make them.
+- relevant=false only if the story has nothing to do with film, TV, streaming, comics/superheroes, football or Formula 1.
 - cat: premieres (releases, trailers, box office, greenlights, deals, TV), actors (people, interviews, obituaries, personal news), awards (Oscars, Emmys, Golden Globes, nominations, wins), casting (casting announcements, new roles, directors attached), festivals (Cannes, Venice, Sundance, Toronto, Berlin, etc.). Pick the closest one.
+- marvel = stories mainly about Marvel Studios, the MCU or Marvel characters; dc = stories mainly about DC Studios, the DCU or DC characters (these two win over every other category). football and f1 are sports: use them only for football (soccer) and Formula 1 stories.
+- For football and f1 stories 'relevant' is true when the story is about that sport.
 - title: a natural, fluent headline in each language. about: one or two short sentences summarising ONLY what the given summary says; never add facts. If summary is empty, use "" for about.
 - uz = Uzbek in LATIN script (use o‘ g‘ sh ch), ru = Russian, en = clean English (fix odd casing, drop site names and tags).
 - Keep film, show and person names in their original Latin spelling in uz; in ru use the usual Russian form only if it is well known, otherwise keep the Latin spelling.
@@ -152,8 +165,8 @@ Rules:
               seen.add(id);
               if (r.skip) return;
               wb.set(db.collection('news').doc(id), {
-                cat: r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.url,
-                sample: false, auto: true, tr: r.tr, at: Date.now(),
+                cat: f.cat || r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.url,
+                sample: false, auto: true, tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
               });
               st.added++;
             });

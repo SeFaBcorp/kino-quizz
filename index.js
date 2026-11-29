@@ -274,6 +274,58 @@ const privateIp = ip => {
   if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168); }
   const x = ip.toLowerCase(); return x === '::' || x === '::1' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || (x.startsWith('::ffff:') && privateIp(x.slice(7)));
 };
+
+/* ---------- friends: only signed-in members can search, and only registered usernames are found ---------- */
+const FRIEND_MAX = 100, ONLINE_MS = 150e3;
+async function nameCards(uids) {
+  if (!uids.length) return [];
+  const [users, pres] = await Promise.all([
+    db.getAll(...uids.map(u => db.doc('users/' + u))),
+    db.getAll(...uids.map(u => db.doc('presence/' + u))),
+  ]);
+  const now = Date.now();
+  return users.map((d, i) => d.exists && d.data().username
+    ? { u: d.data().username, on: now - Number((pres[i].data() || {}).t || 0) < ONLINE_MS } : null).filter(Boolean);
+}
+async function uidOfName(name) {
+  const n = lower(name); if (!USERNAME_RE.test(n)) return null;
+  const s = await db.doc('usernames/' + n).get(); return s.exists ? s.data().uid : null;
+}
+app.post('/api/friends/ping', needUser, wrap(async (req, res) => {
+  if (allow('fp:' + req.user.uid, 12, 60e3)) await db.doc('presence/' + req.user.uid).set({ t: Date.now() });
+  res.json({ ok: true });
+}));
+app.get('/api/friends', needUser, wrap(async (req, res) => {
+  const s = await db.doc('friends/' + req.user.uid).get();
+  const ids = ((s.data() || {}).list || []).slice(0, FRIEND_MAX);
+  res.json({ friends: await nameCards(ids) });
+}));
+app.get('/api/friends/search', needUser, wrap(async (req, res) => {
+  if (!allow('fs:' + req.user.uid, 40, 60e3)) return res.status(429).json({ code: 'rate', error: 'Too many searches' });
+  const q = lower(req.query.q);
+  if (!/^[a-z0-9._-]{2,24}$/.test(q)) return res.json({ results: [] });
+  const snap = await db.collection('usernames').orderBy(admin.firestore.FieldPath.documentId()).startAt(q).endAt(q + '\uf8ff').limit(10).get();
+  const ids = snap.docs.map(d => d.data().uid).filter(u => u && u !== req.user.uid);
+  res.json({ results: await nameCards(ids) });
+}));
+app.post('/api/friends/add', needUser, wrap(async (req, res) => {
+  if (!allow('fa:' + req.user.uid, 30, 3600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const fid = await uidOfName(req.body.username);
+  if (!fid || fid === req.user.uid) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
+  const ref = db.doc('friends/' + req.user.uid), cur = ((await ref.get()).data() || {}).list || [];
+  if (!cur.includes(fid)) {
+    if (cur.length >= FRIEND_MAX) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
+    await ref.set({ list: [...cur, fid] });
+  }
+  res.json({ ok: true });
+}));
+app.post('/api/friends/remove', needUser, wrap(async (req, res) => {
+  const fid = await uidOfName(req.body.username); if (!fid) return res.json({ ok: true });
+  const ref = db.doc('friends/' + req.user.uid), cur = ((await ref.get()).data() || {}).list || [];
+  await ref.set({ list: cur.filter(x => x !== fid) });
+  res.json({ ok: true });
+}));
+
 async function safeFetch(url) {
   for (let hop = 0; hop < 4; hop++) {
     const u = new URL(url);

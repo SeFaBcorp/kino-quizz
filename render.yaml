@@ -10,7 +10,7 @@ services:
       - { key: TELEGRAM_BOT_TOKEN,       sync: false }
       - { key: WEBHOOK_SECRET,           sync: false }
       - { key: FIREBASE_SERVICE_ACCOUNT, sync: false }
-      - { key: OWNER_EMAILS,             value: "egabehru0@gmail.com,dilshodabdurahimov12@gmail.com" }
+      - { key: OWNER_EMAILS,             value: "egabehruz0@gmail.com,dilshodabdurahimov12@gmail.com" }
       - { key: SITE_ORIGIN,              value: "https://kino-quizz.onrender.com" }
       - { key: AI_PROVIDER,              value: anthropic }
       - { key: ANTHROPIC_API_KEY,        sync: false }
