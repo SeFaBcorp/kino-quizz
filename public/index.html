@@ -1001,18 +1001,8 @@ html:not([data-fx]) #scene,html[data-fx="off"] #scene{display:none}
 html[data-fx] .dashboard-hero{background:linear-gradient(115deg,color-mix(in srgb,var(--hero1) 58%,transparent),color-mix(in srgb,var(--hero2) 30%,transparent) 55%,color-mix(in srgb,var(--hero3) 8%,transparent))!important;backdrop-filter:blur(1.5px)}
 html[data-fx] .dashboard-hero .hero-art{filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
 
-#scene .sc-art{position:absolute;display:block;height:auto;user-select:none}
-#scene .sc-art.shield{right:4vw;top:11vh;width:min(52vmin,460px);border-radius:50%;filter:saturate(1.1) drop-shadow(0 0 40px rgba(240,196,60,.45)) drop-shadow(0 18px 30px rgba(0,0,0,.5));animation:sc-float 9s ease-in-out infinite}
-#scene .sc-art.hammer{right:2vw;bottom:3vh;height:min(44vh,400px);width:auto;transform:rotate(16deg);transform-origin:50% 100%;filter:drop-shadow(0 0 26px rgba(120,170,255,.4)) drop-shadow(0 14px 22px rgba(0,0,0,.55));opacity:.95}
-#scene .sc-art.plaque{right:5vw;top:9vh;width:min(40vmin,360px);filter:drop-shadow(0 0 40px rgba(217,178,90,.45)) drop-shadow(0 18px 28px rgba(0,0,0,.5));animation:sc-float 10s ease-in-out infinite}
-#scene .sc-art.rings{right:26vw;bottom:-6vh;width:min(46vmin,520px);opacity:.75;border-radius:50%;-webkit-mask-image:radial-gradient(ellipse 62% 58% at 50% 55%,#000 48%,transparent 100%);mask-image:radial-gradient(ellipse 62% 58% at 50% 55%,#000 48%,transparent 100%);filter:saturate(.9) contrast(1.05)}
-html[data-preset="doomsday"] #scene .sc-art.shield{right:4vw;top:10vh;width:min(46vmin,420px)}
-html[data-preset="doomsday"] #scene .sc-art.plaque{right:30vw;top:auto;bottom:5vh;width:min(23vmin,210px);transform:rotate(-6deg);animation:none;opacity:.95}
-html[data-preset="doomsday"] #scene .sc-art.rings{right:12vw;bottom:-7vh;width:min(36vmin,360px)}
-html[data-preset="doomsday"] #scene .sc-art.hammer{right:1vw}
-@keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
-@media(max-width:700px){#scene .sc-art.shield,#scene .sc-art.plaque{width:48vw;right:3vw;top:12vh;opacity:.75}#scene .sc-art.hammer{width:20vw}#scene .sc-art.rings{width:70vw}}
-</style>
+html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] @keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+@media(max-width:700px){</style>
 <script src="firebase-config.js"></script>
 <script>
 (function(){
@@ -1327,7 +1317,7 @@ function resolveMode(){var m=S.theme.mode;if(m==='light'||m==='dark')return m;tr
 
 /* ===== v18 theme scenes ===== */
 var SCENES={
- doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift',art:[{s:'shield',c:'sc-art shield'},{s:'plaque',c:'sc-art plaque'},{s:'rings',c:'sc-art rings'},{s:'hammer',c:'sc-art hammer'}]},
+ doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift'},
  darkside:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(255,40,60,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(160,10,25,.35),transparent 70%)',city:'spires',cc:'#050102',ce:'#c4101f',p:'#FF4A3C',pk:'rise',n:22,emblem:'eclipse'},
  webslinger:{glow:'radial-gradient(ellipse 60% 50% at 0% 0%,rgba(61,90,255,.3),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(255,61,77,.25),transparent 60%)',city:'towers',cc:'#070a1c',ce:'#3b6bff',p:'#FFFFFF',pk:'fall',n:14,emblem:'web'},
  avengers:{glow:'radial-gradient(ellipse 60% 50% at 80% 0%,rgba(240,196,60,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 20% 100%,rgba(200,40,50,.25),transparent 65%)',city:'towers',cc:'#0a0c14',ce:'#F0C43C',p:'#F0C43C',pk:'rise',n:22,emblem:'burst'},
