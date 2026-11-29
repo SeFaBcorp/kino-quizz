@@ -1,5 +1,8 @@
 # KinoQuiz v18
 
+## Franchise themes (Profile -> Theme)
+Nine new colour themes, each with light and dark mode: Dark Side (black + red), Web Slinger (Spider-Man red/blue), Doomsday (black + toxic green), Heroes Assemble (Avengers), Dark Knight (Gotham black + yellow), Man of Steel (blue/red/yellow), Wizard School (burgundy + gold), Iron Throne (Game of Thrones steel + ice) and Middle-earth Gold. Colours only, no logos.
+
 ## What changed in v18 (quiz studio + desktop menu)
 - **Desktop: no menu button.** On screens wider than 900 px the sidebar is always open and the hamburger button is gone. Phones/tablets keep the slide-in menu.
 - **Quiz studio fixed.** Before, every question box was `required`, so Publish silently failed unless all 7 rounds were completely filled. Now empty rounds/boxes are simply skipped (at least one question is needed), and any real problem is shown in red under the button, with the broken question highlighted and scrolled into view. The Publish button shows "Saving..." and cannot be double-clicked.
