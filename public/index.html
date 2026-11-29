@@ -975,7 +975,12 @@ audio.up-prev{width:100%;max-height:44px;background:none}
 
 /* v18 theme scenes: animated backdrop per franchise theme (original artwork, colours only) */
 #scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:.9}
-html[data-mode="light"] #scene{opacity:.5}
+html[data-mode="light"] #scene{opacity:.85}
+html[data-mode="light"] #scene .sc-city g{fill:var(--accent);fill-opacity:.13}
+html[data-mode="light"] #scene .sc-city rect[fill="url(#scg)"]{opacity:.5}
+html[data-mode="light"] #scene .sc-emblem{opacity:.4}
+html[data-mode="light"] #scene .sc-glow{opacity:.55}
+html[data-mode="light"] #scene .sc-p{opacity:0;filter:saturate(1.2) brightness(.8)}
 html:not([data-fx]) #scene,html[data-fx="off"] #scene{display:none}
 #scene .sc-glow{position:absolute;inset:0}
 #scene .sc-emblem{position:absolute;right:3vw;top:9vh;width:min(78vmin,640px);height:min(78vmin,640px);opacity:.95}
