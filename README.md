@@ -1,5 +1,7 @@
 # KinoQuiz v18
 
+**Theme pictures:** `public/themes/` holds the pictures you supplied (shield, hammer, green/gold plaque, copper rings). All four are used by the Doomsday theme only. To swap a picture, replace the file with the same name; to move pictures between themes edit `SCENES` in `index.html`.
+
 ## Franchise themes (Profile -> Theme)
 Nine new colour themes, each with light and dark mode: Dark Side (black + red), Web Slinger (Spider-Man red/blue), Doomsday (black + toxic green), Heroes Assemble (Avengers), Dark Knight (Gotham black + yellow), Man of Steel (blue/red/yellow), Wizard School (burgundy + gold), Iron Throne (Game of Thrones steel + ice) and Middle-earth Gold. Colours only, no logos.
 **Theme scenes:** each franchise theme also has an animated backdrop (ruined skyline + glowing rift and drifting embers for Doomsday, red eclipse for Dark Side, web corner for Web Slinger, rain + searchlight for Dark Knight, castle + sparkles for Wizard School, snow + mountains for Iron Throne, and so on). Turn it off in Profile -> Theme -> "Theme scene & animation"; it also respects the device's reduced-motion setting.
