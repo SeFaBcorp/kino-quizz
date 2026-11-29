@@ -897,8 +897,7 @@ html.menu-open .scrim{opacity:1;visibility:visible;transition-delay:0s}
 .quickmode{width:100%;justify-content:flex-start;gap:10px}
 @media(min-width:901px){
   .scrim{display:none}
-  html.rail-off .app{grid-template-columns:0 minmax(0,1fr)}
-  html.rail-off .rail{display:none}
+  .menu-btn{display:none!important}
 }
 @media(max-width:900px){
   :root:root:root .app{display:block}
@@ -931,6 +930,29 @@ html.menu-open .scrim{opacity:1;visibility:visible;transition-delay:0s}
   :root:root:root .wrap{padding:22px 15px 40px}
   :root:root:root #main{padding-bottom:24px}
 }
+
+/* v18 quiz studio */
+.round-tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:10px 4px;margin:0 -4px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);scrollbar-width:thin}
+.round-tab{display:inline-flex;align-items:center;gap:7px;flex:none;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 12.5px inherit;cursor:pointer;white-space:nowrap}
+.round-tab b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--line);font-size:11px}
+.round-tab i{font-style:normal;font-size:11px;min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;background:var(--line);color:var(--muted)}
+.round-tab.has{border-color:var(--accent)}.round-tab.has i{background:var(--accent);color:#fff}
+.round-question.bad{outline:2px solid var(--bad);outline-offset:2px}
+.bulk-box{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--surface) 94%,var(--accent) 6%)}
+.bulk-box summary{cursor:pointer;font-weight:700;font-size:13px}
+.bulk-box .bulk-text{width:100%;margin:8px 0;font:13px/1.5 ui-monospace,monospace;box-sizing:border-box}
+.up-status{display:grid;gap:6px;margin-top:6px;font-size:12px}
+.up-status:empty{display:none}
+.up-prev{max-width:100%;max-height:150px;border-radius:10px;justify-self:start;background:#000}
+audio.up-prev{width:100%;max-height:44px;background:none}
+.up-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.up-line small{color:var(--muted)}
+.up-bar{flex:1 1 100%;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.up-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.up-status.ok .up-line b{color:var(--good,#1a9b5a)}.up-status.err .up-line b{color:var(--bad)}
+.up-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 6px}
+.studio-stats{margin:0;font-size:12.5px;font-weight:700;color:rgba(255,255,255,.85)}
+.studio-submit{position:sticky;bottom:10px;z-index:15}
 </style>
 <script src="firebase-config.js"></script>
 <script>
@@ -1011,7 +1033,7 @@ async function uploadMediaFile(file,opts){
  var isImg=/^image\//.test(file.type||''),quiz=!!(opts&&opts.quiz);
  if(kq()){
   if(!(storageBad&&isImg)){
-   try{return await withTimeout(kq().upload(file),isImg?12000:90000)}
+   try{return await withTimeout(kq().upload(file,opts&&opts.onProgress),isImg?12000:(file.size>8388608?240000:90000))}
    catch(e){console.warn('Storage upload failed:',e);if(isImg)storageBad=true}
   }
   if(!isImg)throw new Error(L('Audio/videoni yuklab bo‘lmadi (Firebase Storage ishlamayapti). Havoladan foydalaning.','Не удалось загрузить аудио/видео (Firebase Storage недоступен). Используйте ссылку.','Could not upload this audio/video file (Firebase Storage is not available). Please use a link instead.'));
@@ -1260,7 +1282,7 @@ function menuClose(){document.documentElement.classList.remove('menu-open');var 
 function menuToggle(){
  var r=document.documentElement,b=document.querySelector('.menu-btn');
  if(window.innerWidth<=900){var o=!menuOpen();r.classList.toggle('menu-open',o);if(b)b.setAttribute('aria-expanded',String(o))}
- else{var off=!r.classList.contains('rail-off');r.classList.toggle('rail-off',off);try{localStorage.setItem('kq_rail',off?'off':'on')}catch(e){}if(b)b.setAttribute('aria-expanded',String(!off))}
+ else{r.classList.remove('rail-off')}
 }
 window.addEventListener('resize',function(){if(window.innerWidth>900&&menuOpen())menuClose()});
 
@@ -1335,6 +1357,10 @@ function collCard(c){
  '<p class="muted" style="font-size:13px">7 rounds · '+c.items.length+' '+esc(t('qs'))+'</p>'+
  '<div class="row">'+act+(isAdmin()&&c.id&&!c.seed&&!c.community?'<button class="btn sm danger" data-a="delcol" data-id="'+esc(c.id)+'">'+esc(t('del'))+'</button>':'')+'</div></div></article>';
 }
+function bulkBox(i){
+ var hasMedia=(i===1||i===2||i===6);
+ return '<details class="bulk-box"><summary>⚡ '+L('Ko‘p savolni birdan qo‘shish','Вставить много вопросов сразу','Paste many questions at once')+'</summary><p class="media-help">'+L('Har bir qatorga bitta savol: Savol => Javob'+(hasMedia?' => havola (ixtiyoriy)':''),'Одна строка — один вопрос: Вопрос => Ответ'+(hasMedia?' => ссылка (необязательно)':''),'One line per question: Question => Answer'+(hasMedia?' => media link (optional)':''))+'. '+L('Muqobil javob: Javob1 | Javob2. Jadvaldan (Excel) nusxalash ham mumkin.','Варианты ответа: Ответ1 | Ответ2. Можно вставить из Excel.','Alternatives: Answer1 | Answer2. You can also paste from Excel.')+'</p><textarea class="bulk-text" id="bulk-'+i+'" rows="5" placeholder="Who directed Inception? => Christopher Nolan\nSpider-Man actor? => Tom Holland | Holland"></textarea><button type="button" class="btn sm primary" data-a="bulkadd" data-v="'+i+'">＋ '+L('Savollarni qo‘shish','Добавить вопросы','Add these questions')+'</button></details>';
+}
 function catSelect(id){return '<select id="'+id+'" name="cat">'+CATS.map(function(c,i){return '<option value="'+i+'">'+esc(t('c_'+c))+'</option>'}).join('')+'</select>'}
 function mediaSlot(i,j,slot,label){
  var uz=S.lang==='uz',ru=S.lang==='ru',urlName='media'+i+'_'+j+'_'+slot,fileName='upload'+i+'_'+j+'_'+slot;
@@ -1353,7 +1379,7 @@ function roundQuestion(i,j){
   var ph=i===2?'https://youtu.be/...  or  https://open.spotify.com/track/...':(i===6?'https://youtu.be/...  or  https://...mp4':'https://...');
   media='<label class="media-field">'+ml+'<input type="url" name="media'+i+'_'+j+'" placeholder="'+ph+'" inputmode="url"></label><label class="media-field">'+(uz?'Yoki fayl yuklang':ru?'Или загрузите файл':'Or upload a file')+'<input type="file" name="upload'+i+'_'+j+'" accept="'+(i===1?'image/*':i===2?'audio/*':'video/*')+'"></label>'+(i===2?'<p class="media-help">'+(uz?'YouTube va Spotify player savol ichida ko‘rinadi. Spotify track, album yoki playlist havolasini qo‘ying.':ru?'Проигрыватель YouTube и Spotify появится прямо в вопросе. Вставьте ссылку на трек, альбом или плейлист Spotify.':'YouTube and Spotify players appear inside the question. Paste a Spotify track, album or playlist link.')+'</p>':(i===6?'<p class="media-help">'+(uz?'YouTube havolasi ham qo‘llanadi. Video player savol ichida ochiladi va 1 soniyadan keyin to‘xtaydi.':ru?'Поддерживается ссылка YouTube. Видео откроется прямо в вопросе и остановится через 1 секунду.':'YouTube links are supported. The video opens inside the question and stops after one second.')+'</p>':''));
  }
- return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+qlabel+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'" required></textarea></label>'+media+'<label>'+alabel+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" required></label><p class="media-help">'+(uz?'Muqobil javoblar uchun | belgisidan foydalaning, masalan: Garri Potter | Harry Potter':ru?'Для альтернативных ответов используйте |, например: Гарри Поттер | Harry Potter':'Accept alternatives with | , e.g. Spider-Man | Spiderman. Small typos in long titles are forgiven.')+'</p></div>';
+ return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+qlabel+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'"></textarea></label>'+media+'<label>'+alabel+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" autocomplete="off"></label><p class="media-help">'+(uz?'Muqobil javoblar uchun | belgisidan foydalaning, masalan: Garri Potter | Harry Potter':ru?'Для альтернативных ответов используйте |, например: Гарри Поттер | Harry Potter':'Accept alternatives with | , e.g. Spider-Man | Spiderman. Small typos in long titles are forgiven.')+'</p></div>';
 }
 function renumberRound(box,ri){Array.prototype.forEach.call(box.querySelectorAll('.round-question'),function(card,j){var h4=card.querySelector('h4');h4.textContent=h4.textContent.replace(/\d+\s*$/,String(j+1).padStart(2,'0'));card.querySelectorAll('[name]').forEach(function(el){var m=el.name.match(new RegExp('^(q|media|upload|answer)'+ri+'_\\d+(?:_(\\d+))?$'));if(m)el.name=m[1]+ri+'_'+j+(m[2]!==undefined?'_'+m[2]:'')});var add=card.querySelector('[data-a=addactorslot]');if(add)add.dataset.v=String(j)})}
 
@@ -1396,8 +1422,9 @@ var VIEWS={
   if(!isAdmin())return VIEWS.lobby();
   var builder='<form class="form studio-form" data-form="col"><section class="studio-basics card pad"><div class="studio-step"><span>START HERE</span><b>01</b></div><div class="two"><label>'+esc(t('coll_title'))+'<input type="text" name="title" placeholder="e.g. Friday Night Challenge" required></label><label>'+esc(t('price'))+'<input type="number" name="price" min="0" step="0.01" value="0"></label></div><p class="muted small-note">'+(S.lang==='uz'?'0 — bepul viktorina.':S.lang==='ru'?'0 — бесплатная викторина.':'Set price to 0 for a free collection. All seven rounds stay together inside it.')+'</p></section>'+
   '<div class="studio-rounds-head"><div><span class="eyebrow">'+(S.lang==='uz'?'YARATISH MAYDONI':S.lang==='ru'?'РАБОЧАЯ ЗОНА':'THE CREATOR WORKSPACE')+'</span><h2>'+(S.lang==='uz'?'7 bosqichni to‘ldiring':S.lang==='ru'?'Заполните 7 раундов':'Build the seven rounds')+'</h2><p class="muted">'+(S.lang==='uz'?'Har bir bosqichga bir yoki undan ko‘p savol qo‘shing.':S.lang==='ru'?'Добавьте один или несколько вопросов в каждый раунд.':'One collection contains all seven rounds. Add questions inside each round.')+'</p></div><span class="round-count">07 <small>ROUNDS</small></span></div>'+
-  '<div class="studio-round-grid">'+CATS.map(function(c,i){var captions=S.lang==='uz'?['Tezkor umumiy savollar','Poster yoki sahnani rasm orqali topish','Film, serial yoki multfilm musiqasini aniqlash','Berilgan aktyorlar ishtirok etgan asarni topish','Tavsif va ishoralardan qahramonni topish','Iqtibos qaysi asardan ekanini topish','Bir soniyalik videodan asarni aniqlash']:S.lang==='ru'?['Быстрые общие вопросы','Узнать по постеру или сцене','Определить по музыке','Найти проект с указанными актёрами','Угадать персонажа по описанию','Узнать произведение по цитате','Определить по секундному видео']:['Fast general knowledge','Identify a poster or scene','Recognize the soundtrack','Find a title from its cast','Guess from character clues','Identify a famous quote','Name it from a one-second clip'];var colors=['#F4B942','#F06B86','#8B6CF6','#35A8A0','#4E8FE8','#E28A45','#D65FA4'];var glyphs=['✦','▧','♫','✧','◈','❝','▶'];return '<fieldset class="studio-round" data-round="'+i+'" style="--tile:'+colors[i]+'"><legend><span class="studio-round-no">0'+(i+1)+'</span><span>'+esc(t('c_'+c))+'</span></legend><div class="studio-round-intro"><span class="studio-glyph">'+glyphs[i]+'</span><p>'+captions[i]+'</p></div><div class="round-questions" id="round-questions-'+i+'">'+roundQuestion(i,0)+'</div><button class="add-question" type="button" data-a="addroundq" data-v="'+i+'"><span>＋</span> '+(S.lang==='uz'?'Savol qo‘shish':S.lang==='ru'?'Добавить вопрос':'Add another question')+'</button></fieldset>'}).join('')+'</div>'+
-  '<div class="studio-submit card pad"><div><b>'+(S.lang==='uz'?'Nashrga tayyormi?':S.lang==='ru'?'Готовы опубликовать?':'Ready to publish?')+'</b><p class="muted">'+(S.lang==='uz'?'Barcha 7 bosqichda kamida bittadan savol bo‘lishi kerak.':S.lang==='ru'?'В каждом из 7 раундов должен быть хотя бы один вопрос.':'Each round needs at least one question and one correct answer before publishing.')+'</p></div><div class="submit-actions"><p class="err" id="colerr"></p><button class="btn primary publish-btn" type="submit">'+(S.lang==='uz'?'Viktorinani nashr qilish':S.lang==='ru'?'Опубликовать викторину':'Publish quiz')+' <span>↗</span></button></div></div></form>';
+  '<nav class="round-tabs" id="round-tabs" aria-label="Rounds">'+CATS.map(function(c,i){return '<button type="button" class="round-tab" data-a="gotoround" data-v="'+i+'"><b>'+(i+1)+'</b><span>'+esc(t('c_'+c))+'</span><i id="rt-count-'+i+'">0</i></button>'}).join('')+'</nav>'+
+  '<div class="studio-round-grid">'+CATS.map(function(c,i){var captions=S.lang==='uz'?['Tezkor umumiy savollar','Poster yoki sahnani rasm orqali topish','Film, serial yoki multfilm musiqasini aniqlash','Berilgan aktyorlar ishtirok etgan asarni topish','Tavsif va ishoralardan qahramonni topish','Iqtibos qaysi asardan ekanini topish','Bir soniyalik videodan asarni aniqlash']:S.lang==='ru'?['Быстрые общие вопросы','Узнать по постеру или сцене','Определить по музыке','Найти проект с указанными актёрами','Угадать персонажа по описанию','Узнать произведение по цитате','Определить по секундному видео']:['Fast general knowledge','Identify a poster or scene','Recognize the soundtrack','Find a title from its cast','Guess from character clues','Identify a famous quote','Name it from a one-second clip'];var colors=['#F4B942','#F06B86','#8B6CF6','#35A8A0','#4E8FE8','#E28A45','#D65FA4'];var glyphs=['✦','▧','♫','✧','◈','❝','▶'];return '<fieldset class="studio-round" data-round="'+i+'" style="--tile:'+colors[i]+'"><legend><span class="studio-round-no">0'+(i+1)+'</span><span>'+esc(t('c_'+c))+'</span></legend><div class="studio-round-intro"><span class="studio-glyph">'+glyphs[i]+'</span><p>'+captions[i]+'</p></div><div class="round-questions" id="round-questions-'+i+'">'+roundQuestion(i,0)+'</div><button class="add-question" type="button" data-a="addroundq" data-v="'+i+'"><span>＋</span> '+(S.lang==='uz'?'Savol qo‘shish':S.lang==='ru'?'Добавить вопрос':'Add another question')+'</button>'+bulkBox(i)+'</fieldset>'}).join('')+'</div>'+
+  '<div class="studio-submit card pad"><div><b>'+(S.lang==='uz'?'Nashrga tayyormi?':S.lang==='ru'?'Готовы опубликовать?':'Ready to publish?')+'</b><p class="muted">'+(S.lang==='uz'?'Barcha 7 bosqichda kamida bittadan savol bo‘lishi kerak.':S.lang==='ru'?'В каждом из 7 раундов должен быть хотя бы один вопрос.':'Each round needs at least one question and one correct answer before publishing.')+'</p></div><div class="submit-actions"><p class="studio-stats" id="studio-stats"></p><p class="err" id="colerr" role="alert"></p><button class="btn primary publish-btn" type="submit">'+(S.lang==='uz'?'Viktorinani nashr qilish':S.lang==='ru'?'Опубликовать викторину':'Publish quiz')+' <span>↗</span></button></div></div></form>';
   var pend=S.qs.filter(function(x){return x.status==='pending'});
   var review=pend.length?'<section class="review-strip card pad"><h2>'+(S.lang==='uz'?'Kutilayotgan takliflar':S.lang==='ru'?'Ожидающие предложения':'Pending suggestions')+'</h2>'+pend.map(function(x){return '<div class="row between"><b>'+esc(x.q)+'</b><div class="row"><button class="btn sm" data-a="approve" data-id="'+esc(x.id)+'">'+esc(t('approve'))+'</button><button class="btn sm danger" data-a="reject" data-id="'+esc(x.id)+'">'+esc(t('reject'))+'</button></div></div>'}).join('')+'</section>':'';
   return '<div class="studio-page"><div class="studio-heading"><div><span class="eyebrow">KINOQUIZ · ADMIN WORKSPACE</span><h1>'+(S.lang==='uz'?'Viktorina yaratish':S.lang==='ru'?'Создать викторину':'Create a quiz')+'</h1><p class="muted">'+(S.lang==='uz'?'G‘oyangizni yetti bosqichli interaktiv o‘yinga aylantiring.':S.lang==='ru'?'Превратите свою идею в интерактивную игру из семи раундов.':'Turn your idea into a seven-round interactive experience.')+'</p></div><div class="studio-badge"><span>✦</span> ADMIN STUDIO</div></div>'+builder+review+'</div>';
@@ -1736,6 +1763,78 @@ document.addEventListener('change',function(e){
 
 window.addEventListener('scroll',function(){var r=document.documentElement,y=window.pageYOffset||0;if(y>90)r.classList.add('scrolled');else if(y<20)r.classList.remove('scrolled')},{passive:true});
 
+/* ===== v18 quiz studio helpers: instant uploads with preview + progress, bulk paste, round counters ===== */
+function upLabel(inp){var p=inp.parentNode,st=p.querySelector('.up-status');if(!st){st=document.createElement('div');st.className='up-status';p.appendChild(st)}return st}
+function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'}
+function previewFor(file){
+ var u=URL.createObjectURL(file),t=file.type||'';
+ if(/^image\//.test(t))return '<img class="up-prev" src="'+u+'" alt="">';
+ if(/^video\//.test(t))return '<video class="up-prev" src="'+u+'" controls preload="metadata" playsinline></video>';
+ if(/^audio\//.test(t))return '<audio class="up-prev" src="'+u+'" controls preload="metadata"></audio>';
+ return '';
+}
+function startUpload(inp){
+ var file=inp.files&&inp.files[0],st=upLabel(inp);
+ inp._p=null;inp.dataset.ref='';
+ if(!file){st.innerHTML='';st.className='up-status';return}
+ if(!kq()&&FB_ON){st.className='up-status err';st.textContent=L('Server hali ulanmadi. Biroz kuting va faylni qayta tanlang.','Сервер ещё подключается. Подождите и выберите файл заново.','Still connecting to the server. Wait a moment and choose the file again.');return}
+ var name=esc(file.name)+' · '+fmtSize(file.size);
+ st.className='up-status busy';
+ st.innerHTML=previewFor(file)+'<div class="up-line"><span class="up-bar"><i style="width:4%"></i></span><b>⏳ '+L('Yuklanmoqda','Загружается','Uploading')+'</b> <small>'+name+'</small></div>';
+ var bar=st.querySelector('.up-bar i');
+ var p=uploadMediaFile(file,{quiz:true,onProgress:function(x){if(bar)bar.style.width=Math.max(4,Math.round(x*100))+'%'}});
+ inp._p=p;
+ p.then(function(r){
+  if(inp._p!==p)return;inp.dataset.ref=JSON.stringify(r);
+  st.className='up-status ok';var pv=st.querySelector('.up-prev');
+  st.innerHTML=(pv?pv.outerHTML:'')+'<div class="up-line"><b>✓ '+L('Yuklandi','Загружено','Uploaded')+'</b> <small>'+name+' · '+L('hamma ko‘radi','увидят все','everyone can see it')+'</small> <button type="button" class="up-x" data-a="clearup" aria-label="Remove">✕</button></div>';
+ },function(e){
+  if(inp._p!==p)return;inp._p=null;inp.value='';
+  st.className='up-status err';st.innerHTML='<div class="up-line"><b>✗ '+esc(e&&e.message||'Upload failed')+'</b></div>';
+ });
+}
+async function uploadedValue(inp,file){
+ if(inp._p){try{await inp._p}catch(e){throw new Error(L('Fayl yuklanmadi: ','Файл не загружен: ','File not uploaded: ')+(e&&e.message||''))}}
+ if(inp.dataset.ref){try{return JSON.parse(inp.dataset.ref)}catch(e){}}
+ return await uploadMediaFile(file,{quiz:true});
+}
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.type==='file'&&t.closest&&t.closest('form[data-form="col"]'))startUpload(t)});
+function studioStats(){
+ var f=document.querySelector('form[data-form="col"]');if(!f)return;
+ var total=0,filled=0;
+ for(var i=0;i<7;i++){
+  var sec=f.querySelector('[data-round="'+i+'"]'),n=0;
+  if(sec)Array.prototype.forEach.call(sec.querySelectorAll('.round-question'),function(c){var q=c.querySelector('textarea'),a=c.querySelector('[name^=answer]');if(q&&a&&q.value.trim()&&a.value.trim())n++});
+  total+=n;if(n)filled++;
+  var b=document.getElementById('rt-count-'+i);if(b){b.textContent=n;b.parentNode.classList.toggle('has',n>0)}
+ }
+ var el=document.getElementById('studio-stats');if(el)el.textContent=total+' '+L('savol','вопросов','questions')+' · '+filled+'/7 '+L('bosqich','раундов','rounds');
+}
+document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('form[data-form="col"]'))studioStats()});
+function addRoundCard(ri){var box=$('#round-questions-'+ri);if(!box)return null;box.insertAdjacentHTML('beforeend',roundQuestion(ri,box.querySelectorAll('.round-question').length));var cs=box.querySelectorAll('.round-question');return cs[cs.length-1]}
+function bulkAdd(ri){
+ var ta=$('#bulk-'+ri);if(!ta)return;var lines=ta.value.split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean),n=0;
+ var box=$('#round-questions-'+ri);
+ lines.forEach(function(line){
+  var parts=line.indexOf('=>')>-1?line.split('=>'):line.split(/\t/);parts=parts.map(function(x){return x.trim()});
+  if(parts.length<2||!parts[0]||!parts[1])return;
+  var card=null;Array.prototype.some.call(box.querySelectorAll('.round-question'),function(c){var cq=c.querySelector('textarea'),ca=c.querySelector('[name^=answer]');if(!cq.value.trim()&&!ca.value.trim()){card=c;return true}});
+  if(!card)card=addRoundCard(ri);
+  card.querySelector('textarea').value=parts[0];card.querySelector('[name^=answer]').value=parts[1];
+  if(parts[2]){var mu=card.querySelector('[name^=media]');if(mu)mu.value=parts[2]}
+  n++;
+ });
+ if(n){ta.value='';toast(L(n+' ta savol qo‘shildi','Добавлено вопросов: '+n,n+' questions added'));studioStats();kqDraftSoon({target:box})}
+ else toast(L('Format: Savol => Javob','Формат: Вопрос => Ответ','Format: Question => Answer'),4000);
+}
+/* Enter in an answer field jumps to the next question (adds one if this is the last) */
+document.addEventListener('keydown',function(e){
+ var t=e.target;if(e.key!=='Enter'||e.shiftKey||e.isComposing||!t||!/^answer\d_\d+$/.test(t.name||'')||!t.closest('form[data-form="col"]'))return;
+ e.preventDefault();var card=t.closest('.round-question'),sec=card.closest('[data-round]'),ri=+sec.dataset.round;
+ var nx=card.nextElementSibling;if(!nx||!nx.classList.contains('round-question'))nx=addRoundCard(ri);
+ if(nx){var ta=nx.querySelector('textarea');if(ta){ta.focus();nx.scrollIntoView({block:'center',behavior:'smooth'})}}studioStats();
+});
+
 /* ---------- events ---------- */
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-a]');if(!el)return;
@@ -1782,9 +1881,12 @@ document.addEventListener('click',function(e){
   case 'nextq':{var p2=S.play;if(p2.i+1>=p2.items.length){p2.done=true;p2.seconds=Math.max(1,Math.round((Date.now()-p2.startedAt)/1000));var titleForRank=(colById(p2.cid)||{}).title||p2.cid;(p2.players&&p2.players.length?p2.players:[me()]).forEach(function(playerName){var individual=p2.playerScores?Number(p2.playerScores[playerName]||0):p2.score;S.ranks.push({name:playerName,title:titleForRank,score:individual,total:p2.items.length,correct:individual,seconds:p2.seconds,at:Date.now(),local:!S.session})});S.ranks=S.ranks||[];sv('ranks',S.ranks);var sc=S.scores[me()]||(S.scores[me()]={});var old=sc[p2.cid];var pct=p2.score/p2.items.length;if(!old||pct>old.s/old.n)sc[p2.cid]={s:p2.score,n:p2.items.length};sv('scores',S.scores);if(p2.score/p2.items.length>=.5)setTimeout(function(){fxConfetti(true)},300)}else{p2.i++;if(p2.players&&p2.players.length>1)p2.playerIndex=(p2.playerIndex+1)%p2.players.length;p2.picked=null;p2.answerValue='';p2.tries=0;p2.lastWrong=false;p2.locked=false;p2.clipPlayed=false;p2.clipDone=false;p2.clipTimer=null}renderMain();window.scrollTo(0,0);break}
   case 'unlock':{var l=S.purchased[me()]||(S.purchased[me()]=[]);l.push(id);sv('purchased',S.purchased);toast(t('unlock_note'));renderMain();break}
   case 'delcol':S.cols=S.cols.filter(function(c){return c.id!==id});sv('cols',S.cols);renderMain();break;
-  case 'addroundq':{var ri=+v,box=$('#round-questions-'+ri);if(box){var count=box.querySelectorAll('.round-question').length;box.insertAdjacentHTML('beforeend',roundQuestion(ri,count))}break;}
+  case 'addroundq':{var ri=+v,box=$('#round-questions-'+ri);if(box){var count=box.querySelectorAll('.round-question').length;box.insertAdjacentHTML('beforeend',roundQuestion(ri,count));var nc=box.querySelectorAll('.round-question')[count],nt=nc&&nc.querySelector('textarea');if(nt)nt.focus();studioStats()}break;}
+  case 'gotoround':{var rs=document.querySelector('[data-round="'+v+'"]');if(rs)rs.scrollIntoView({behavior:'smooth',block:'start'});break}
+  case 'bulkadd':bulkAdd(+v);break;
+  case 'clearup':{var fi2=el.closest('.media-slot,.media-field,.round-question').querySelector('input[type=file]');if(fi2){fi2.value='';startUpload(fi2)}break}
   case 'addactorslot':{var aq=Number(v),acard=el.closest('.round-question'),slots=acard&&acard.querySelector('.media-slots');if(slots){var nextSlot=slots.querySelectorAll('.media-slot').length;slots.insertAdjacentHTML('beforeend',mediaSlot(3,aq,nextSlot,'Media '+(nextSlot+1)))}break;}
-  case 'removeroundq':{var rbox=$('#round-questions-'+(+v));if(rbox&&rbox.querySelectorAll('.round-question').length>1){var card=el.closest('.round-question');if(card)card.remove();renumberRound(rbox,+v)}else if(rbox){var card2=el.closest('.round-question');if(card2)card2.querySelectorAll('input,textarea').forEach(function(x){x.value=''});}break;}
+  case 'removeroundq':{var rbox=$('#round-questions-'+(+v));if(rbox&&rbox.querySelectorAll('.round-question').length>1){var card=el.closest('.round-question');if(card)card.remove();renumberRound(rbox,+v);studioStats()}else if(rbox){var card2=el.closest('.round-question');if(card2)card2.querySelectorAll('input,textarea').forEach(function(x){x.value=''});}break;}
   case 'suggestq':S.qs.forEach(function(x){if(x.id===id)x.status='pending'});sv('qs',S.qs);toast(t('sent'));renderMain();break;
   case 'delq':S.qs=S.qs.filter(function(x){return x.id!==id});sv('qs',S.qs);renderMain();break;
   case 'approve':S.qs.forEach(function(x){if(x.id===id)x.status='approved'});sv('qs',S.qs);renderMain();break;
@@ -1889,11 +1991,15 @@ document.addEventListener('submit',async function(e){
   S.news.push({id:'n'+Date.now(),cat:g('cat'),date:g('date'),title:g('title'),about:g('about'),source:g('source'),url:g('url'),sample:false});sv('news',S.news);toast(t('added'));renderMain();
  }else if(k==='col'){
   var items=[];
+  var curCard=null,subBtn=f.querySelector('button[type=submit]'),errEl=$('#colerr');
+  function status(m,bad){if(errEl){errEl.textContent=m;errEl.style.color=bad?'':'#fff'}}
+  if(subBtn){if(subBtn.disabled)return;subBtn.disabled=true;subBtn.dataset.t=subBtn.innerHTML;subBtn.textContent=L('Saqlanmoqda…','Сохраняем…','Saving…')}
+  f.querySelectorAll('.round-question.bad').forEach(function(x){x.classList.remove('bad')});
   function fieldUrl(name){var v=g(name);if(v&&!/^https?:\/\//i.test(v))throw new Error('Please use a valid http:// or https:// media link.');return v}
   async function collectAsset(card,ri,qi,slot){
    var url=fieldUrl('media'+ri+'_'+qi+'_'+slot),inp=card.querySelector('[name="upload'+ri+'_'+qi+'_'+slot+'"]'),file=inp&&inp.files&&inp.files[0];
    if(url&&file)throw new Error('For each media slot, choose either a URL or an uploaded file, not both.');
-   if(file)return await uploadMediaFile(file,{quiz:true});
+   if(file)return await uploadedValue(inp,file);
    if(url)return await smartMedia(url);
    return null;
   }
@@ -1903,7 +2009,7 @@ document.addEventListener('submit',async function(e){
     var cards=section?section.querySelectorAll('.round-question'):[];
     var sectionCount=0;
     for(var j=0;j<cards.length;j++){
-     var card=cards[j],q=g('q'+i+'_'+j),answer=g('answer'+i+'_'+j),media='',mediaItems=[];
+     var card=cards[j];curCard=card;status(L('Tekshirilmoqda… ','Проверяем… ','Checking… ')+(i+1)+'/7');var q=g('q'+i+'_'+j),answer=g('answer'+i+'_'+j),media='',mediaItems=[];
      if(!q&&!answer){continue}
      if(!q||!answer)throw new Error('Please complete the question and its single correct answer in round '+(i+1)+', question '+(j+1)+'.');
      if(i===3){
@@ -1913,20 +2019,25 @@ document.addEventListener('submit',async function(e){
      else{
       var rawUrl=fieldUrl('media'+i+'_'+j),upIn=card.querySelector('[name="upload'+i+'_'+j+'"]'),upFile=upIn&&upIn.files&&upIn.files[0];
       if(rawUrl&&upFile)throw new Error('Round '+(i+1)+', question '+(j+1)+': choose either a link or an uploaded file, not both.');
-      if(upFile){var ua=await uploadMediaFile(upFile,{quiz:true});media=typeof ua==='string'?ua:ua.ref}
+      if(upFile){var ua=await uploadedValue(upIn,upFile);media=typeof ua==='string'?ua:ua.ref}
       else if(rawUrl){media=i===1?(await smartMedia(rawUrl,true)).ref:normalizeMediaUrl(rawUrl)}
       if((i===1||i===2||i===6)&&!media)throw new Error('Please add the required image, audio or one-second video (a link or a file) in round '+(i+1)+', question '+(j+1)+'.');
      }
      items.push({cat:i,q:q,answer:answer,media:media,mediaItems:mediaItems});sectionCount++;
     }
-    if(!sectionCount)throw new Error('Please add at least one question to each of the seven rounds. Round '+(i+1)+' is empty.');
    }
+   curCard=null;
+   if(!items.length)throw new Error(L('Kamida bitta savol yozing.','Добавьте хотя бы один вопрос.','Add at least one question (a round can stay empty).'));
    if(FB_ON&&JSON.stringify(items).indexOf('idb://')>-1)throw new Error(L('Bir fayl faqat shu qurilmada saqlangan. Uni qayta yuklang.','Один файл сохранён только на этом устройстве. Загрузите его заново.','One file is stored only on this device. Please upload it again.'));
    if(JSON.stringify(items).length>900000)throw new Error('This collection is too large to save (pictures are stored inside it). Use links for some pictures or remove a few.');
-   var title=g('title');if(!title)throw new Error('Please enter a collection title.');
+   var title=g('title');if(!title){curCard=f.querySelector('[name=title]');throw new Error(L('To‘plam nomini kiriting.','Введите название подборки.','Please enter a collection title.'))}
    var price=Math.max(0,parseFloat(g('price'))||0);
    S.cols.push({id:'c'+Date.now(),title:title,paid:price>0,price:price,items:items});sv('cols',S.cols);S.view='quiz';S.q='';if(location.hash.slice(1)!=='quiz')location.hash='quiz';render();toast(t('added'));
-  }catch(err){var er=$('#colerr');if(er)er.textContent=err.message||'Could not save this collection.';else toast(err.message||'Could not save this collection.');}
+  }catch(err){
+   var msg=err.message||'Could not save this collection.';status(msg,true);toast(msg,6000);
+   if(subBtn){subBtn.disabled=false;if(subBtn.dataset.t)subBtn.innerHTML=subBtn.dataset.t}
+   if(curCard){if(curCard.classList)curCard.classList.add('bad');try{curCard.scrollIntoView({behavior:'smooth',block:'center'});var fi=curCard.querySelector('textarea,input:not([type=file])');if(fi)fi.focus({preventScroll:true})}catch(e2){}}
+  }
  }else if(k==='q'){
   var act=e.submitter&&e.submitter.value==='private'?'private':'pending';
   S.qs.push({id:'q'+Date.now(),by:S.session.name,cat:+g('cat'),q:g('q'),o:[g('o0'),g('o1'),g('o2'),g('o3')],status:act,ts:Date.now()});sv('qs',S.qs);toast(act==='pending'?t('sent'):t('saved'));renderMain();
@@ -2118,6 +2229,7 @@ function kqDraftRestore(){
  Object.keys(need).forEach(function(r){var box=$('#round-questions-'+r);if(!box)return;while(box.querySelectorAll('.round-question').length<need[r])box.insertAdjacentHTML('beforeend',roundQuestion(+r,box.querySelectorAll('.round-question').length))});
  Object.keys(slots).forEach(function(j){var box=$('#round-questions-3'),card=box&&box.querySelectorAll('.round-question')[+j],host=card&&card.querySelector('.media-slots');if(!host)return;while(host.querySelectorAll('.media-slot').length<slots[j]){var ns=host.querySelectorAll('.media-slot').length;host.insertAdjacentHTML('beforeend',mediaSlot(3,+j,ns,'Media '+(ns+1)))}});
  Object.keys(d.v).forEach(function(n){var el=f.elements.namedItem(n);if(el&&el.tagName&&el.type!=='file')el.value=d.v[n]});
+ studioStats();
 }
 var _sv=sv;sv=function(k,v,n){var r=_sv(k,v,n);if(k==='cols'&&!n&&S.view==='create'){try{localStorage.removeItem('kq_colDraft')}catch(e){}}return r};
 /* ---- small widgets injected after each render ---- */
@@ -2131,7 +2243,7 @@ function kqSync(){
  if(on){kqSavePlay();kqPushGuard()}
  else{if(S.play&&S.play.done)kqClearPlay();if(KQ16.fs)kqExitFS();if(!kqGuard())KQ16.hist=false}
  var m=$('#main');if(!m)return;
- if(S.view==='create'&&isAdmin())kqDraftRestore();
+ if(S.view==='create'&&isAdmin()){kqDraftRestore();studioStats()}
  if(!S.play){
   var hd=m.querySelector('.head');
   if(S.view==='quiz'&&hd)hd.insertAdjacentHTML('afterend',kqResumeHtml()+kqShuffleHtml()+kqIosHint());

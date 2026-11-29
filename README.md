@@ -1,3 +1,11 @@
+# KinoQuiz v18
+
+## What changed in v18 (quiz studio + desktop menu)
+- **Desktop: no menu button.** On screens wider than 900 px the sidebar is always open and the hamburger button is gone. Phones/tablets keep the slide-in menu.
+- **Quiz studio fixed.** Before, every question box was `required`, so Publish silently failed unless all 7 rounds were completely filled. Now empty rounds/boxes are simply skipped (at least one question is needed), and any real problem is shown in red under the button, with the broken question highlighted and scrolled into view. The Publish button shows "Saving..." and cannot be double-clicked.
+- **Files upload the moment you choose them**, with a preview (image/video/audio), a progress bar, and "Uploaded - everyone can see it". Failures are shown right there. Publish waits for any upload still running.
+- **Faster question writing:** round tabs with live question counts, sticky Publish bar with totals, Enter in the answer box jumps to the next question (adds one if needed), and *Paste many questions at once* in every round (`Question => Answer | alt answer => optional media link`, also works pasted from Excel).
+
 # KinoQuiz v16
 
 ## What changed in v16 (phones, safety, friends, news)

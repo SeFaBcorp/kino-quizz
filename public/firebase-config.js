@@ -57,7 +57,7 @@ window.addEventListener('load',function(){
   updateStock:function(id,stock){return db.doc('products/'+id).update({stock:stock})},
   saveUser:function(o){return db.doc('users/'+auth.currentUser.uid).set(o,{merge:true})},
   setSetting:function(o){return db.doc('settings/main').set(o,{merge:true})},
-  upload:function(file){var ref=firebase.storage().ref('uploads/'+auth.currentUser.uid+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_'));return ref.put(file).then(function(){return ref.getDownloadURL()})},
+  upload:function(file,onp){var ref=firebase.storage().ref('uploads/'+auth.currentUser.uid+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_'));var task=ref.put(file);if(onp)task.on('state_changed',function(s){try{onp(s.totalBytes?s.bytesTransferred/s.totalBytes:0)}catch(e){}});return task.then(function(){return ref.getDownloadURL()})},
   createLinkCode:function(){
    var code=Math.random().toString(36).slice(2,8).toUpperCase();
    return db.doc('tgCodes/'+code).set({uid:auth.currentUser.uid,exp:Date.now()+600000}).then(function(){return code})
