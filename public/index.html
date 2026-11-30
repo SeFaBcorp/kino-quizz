@@ -1182,8 +1182,27 @@ html[data-preset="violet"] body,html[data-preset="sunset"] body,html[data-preset
  .card .btn.primary{justify-content:center}
  .head,.section-top{gap:10px}
 }
+
+/* v23: Doomsday colliding-Earths animation. The picture is split in two halves that push into each other (impact every 6.5 s, synced with the green flash). */
+#scene .sc-stage{position:absolute;left:0;top:0;width:100%;aspect-ratio:16/9;animation:sc-breathe 22s ease-in-out infinite alternate;transform-origin:48% 49%}
+@keyframes sc-breathe{from{transform:scale(1)}to{transform:scale(1.045)}}
+#scene .sc-half{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat}
+#scene .sc-half.l{clip-path:inset(0 50% 0 0);animation:sc-pushl 6.5s ease-in-out infinite}
+#scene .sc-half.r{clip-path:inset(0 0 0 50%);animation:sc-pushr 6.5s ease-in-out infinite}
+@keyframes sc-pushl{0%,100%{transform:translateX(0)}78%{transform:translateX(.5%)}86%{transform:translateX(1.7%)}89%{transform:translateX(1.9%)}91%{transform:translateX(.3%)}93%{transform:translateX(1%)}96%{transform:translateX(.1%)}}
+@keyframes sc-pushr{0%,100%{transform:translateX(0)}78%{transform:translateX(-.5%)}86%{transform:translateX(-1.7%)}89%{transform:translateX(-1.9%)}91%{transform:translateX(-.3%)}93%{transform:translateX(-1%)}96%{transform:translateX(-.1%)}}
+#scene .sc-lava{position:absolute;left:40%;top:38%;width:14%;height:28%;border-radius:50%;background:radial-gradient(ellipse,rgba(255,150,40,.85),rgba(255,70,0,.35) 45%,transparent 70%);mix-blend-mode:screen;filter:blur(6px);animation:sc-lava 2.4s ease-in-out infinite}
+@keyframes sc-lava{0%,100%{opacity:.25;transform:scale(.9)}50%{opacity:.95;transform:scale(1.12)}}
+#scene .sc-lava.b{left:57%;top:55%;width:7%;height:16%;animation-duration:3.1s;animation-delay:-1s}
+#scene .sc-ring{position:absolute;left:48.3%;top:48.6%;width:6%;aspect-ratio:1;margin:-3% 0 0 -3%;border-radius:50%;border:3px solid rgba(160,255,190,.9);box-shadow:0 0 30px rgba(74,222,128,.8),inset 0 0 30px rgba(74,222,128,.5);opacity:0;animation:sc-ring 6.5s ease-out infinite}
+@keyframes sc-ring{0%,88%{opacity:0;transform:scale(.2)}89%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(9)}}
+#scene .sc-arcs{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#scene .sc-arcs path{fill:none;stroke:#bfffd2;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 6px #4ade80) drop-shadow(0 0 16px #22c55e);opacity:0;animation:sc-arc 6.5s linear infinite}
+@keyframes sc-arc{0%,80%{opacity:0}82%{opacity:.9}83%{opacity:.2}85%{opacity:1}88%{opacity:.3}89%{opacity:1}92%{opacity:.4}95%{opacity:.8}100%{opacity:0}}
+#scene .sc-rock{position:absolute;left:48.3%;top:48.6%;width:1.1%;aspect-ratio:1;background:#1a1d16;border-radius:30% 60% 40% 50%;box-shadow:0 0 6px rgba(255,120,30,.7);opacity:0;animation:sc-rock 6.5s ease-out infinite}
+@keyframes sc-rock{0%,88%{opacity:0;transform:translate(0,0) rotate(0)}89%{opacity:1}100%{opacity:0;transform:translate(var(--rx),var(--ry)) rotate(var(--rr))}}
 </style>
-<script>var KQ_BUILD='22'</script><script src="firebase-config.js?v=22"></script>
+<script>var KQ_BUILD='23'</script><script src="firebase-config.js?v=23"></script>
 <script>
 (function(){
 'use strict';
@@ -1619,6 +1638,18 @@ function scDragon(){return '<svg class="sc-dragon" viewBox="0 0 200 90"><path d=
 function scEye(){return '<svg class="sc-eye" viewBox="-100 -140 200 280"><defs><radialGradient id="eyg"><stop offset="0" stop-color="#fff2a8"/><stop offset=".5" stop-color="#ff8a1a"/><stop offset="1" stop-color="#b01800" stop-opacity="0"/></radialGradient></defs><path d="M-12,130 L-30,-40 L-10,-52 L-14,-90 L14,-90 L10,-52 L30,-40 L12,130Z" fill="#050803"/><ellipse cy="-96" rx="62" ry="40" fill="url(#eyg)"/><ellipse cy="-96" rx="9" ry="36" fill="#120400"/></svg>'}
 function scMoon2(){return '<svg class="sc-moon2" viewBox="-100 -100 200 200"><defs><radialGradient id="mg" cx=".35" cy=".35"><stop offset="0" stop-color="#8a8f9a"/><stop offset="1" stop-color="#1b1e26"/></radialGradient></defs><circle r="90" fill="url(#mg)"/><circle cx="-26" cy="-24" r="24" fill="#2a2d36" stroke="#6b707c" stroke-width="2"/><circle cx="-26" cy="-24" r="7" fill="#a9b0bd"/><path d="M-90,6 H90" stroke="#0e1015" stroke-width="3" opacity=".7"/></svg>'}
 function scExtra(pk){var m={webslinger:scWeb,darkside:function(){return scMoon2()+scShip()},gold:scStatue,doomsday:scMeteors,avengers:scShield,darkknight:scBats,steel:scSky,wizard:scCandles,throne:scDragon,middleearth:scEye};return m[pk]?m[pk]():''}
+
+function scClash(img){
+ var r=scRand(31),arcs='',i,j;
+ for(i=0;i<9;i++){var a=-Math.PI*0.9+i*(Math.PI*1.8/8)+(r()-.5)*.3,x=928,y=525,d='M'+x+','+y,len=300+r()*480,steps=7;
+  for(j=1;j<=steps;j++){var t=len*j/steps;x=928+Math.cos(a)*t+(r()-.5)*46;y=525+Math.sin(a)*t*.7+(r()-.5)*46;d+=' L'+x.toFixed(0)+','+y.toFixed(0)}
+  arcs+='<path d="'+d+'" style="animation-delay:'+(-(r()*.9)).toFixed(2)+'s;animation-duration:'+(6.5).toFixed(1)+'s"/>'}
+ var rocks=scRepeat(12,function(){var a=r()*Math.PI*2,dist=14+r()*26;return '<i class="sc-rock" style="--rx:'+(Math.cos(a)*dist).toFixed(1)+'vw;--ry:'+(Math.sin(a)*dist*.7).toFixed(1)+'vw;--rr:'+(r()*540-270).toFixed(0)+'deg;width:'+(.6+r()*1.1).toFixed(2)+'%"></i>'});
+ var st='background-image:url('+img+')';
+ return '<div class="sc-stage" id="scStage"><div class="sc-half l" style="'+st+'"></div><div class="sc-half r" style="'+st+'"></div><i class="sc-lava"></i><i class="sc-lava b"></i><svg class="sc-arcs" viewBox="0 0 1920 1080" preserveAspectRatio="none">'+arcs+'</svg><i class="sc-ring"></i>'+rocks+'</div>';
+}
+function scFit(){var st=document.getElementById('scStage');if(!st)return;var W=window.innerWidth,H=window.innerHeight,k=Math.max(W/1920,H/1080),w=1920*k,h=1080*k,py=W<=700?.40:.42;st.style.width=w+'px';st.style.height=h+'px';st.style.left=((W-w)/2)+'px';st.style.top=((H-h)*py)+'px'}
+window.addEventListener('resize',scFit);
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
@@ -1627,7 +1658,7 @@ function renderScene(){
  var small=window.innerWidth<700,n=Math.round(c.n*(small?.5:1)),r=scRand(3),ps='',i;
  for(i=0;i<n;i++){var kind=c.pk,k='sc-'+(kind==='rain'?'rain':kind),sz=kind==='rain'?(1+r()*1.6):(2+r()*(kind==='fall'?3.5:4)),dur=(kind==='rain'?1.1+r()*.9:kind==='twinkle'?3+r()*5:9+r()*14).toFixed(1);
   ps+='<span class="sc-p'+(kind==='rain'?' rain':'')+'" style="--x:'+(r()*100).toFixed(1)+'%;--s:'+sz.toFixed(1)+'px;--d:'+dur+'s;--t:-'+(r()*14).toFixed(1)+'s;--dx:'+((r()-.5)*80).toFixed(0)+'px;--pc:'+c.p+';--k:'+k+';'+(kind==='twinkle'?'top:'+(r()*85).toFixed(1)+'%;':'top:0;')+'"></span>'}
- if(c.bg){var big=window.innerWidth>900;el.innerHTML='<div class="sc-bg" style="background-image:url(themes/'+c.bg+(big?'.jpg':'-sm.jpg')+')"></div><div class="sc-glow" style="background:'+c.glow+';opacity:.35"></div>'+scExtra(pk)+ps;return}
+ if(c.bg){var big=window.innerWidth>900;el.innerHTML='<div class="sc-bg">'+scClash('themes/'+c.bg+(big?'.jpg':'-sm.jpg'))+'</div><div class="sc-glow" style="background:'+c.glow+';opacity:.35"></div>'+scExtra(pk)+ps;scFit();return}
  el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+scExtra(pk)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
 }
 function applyTheme(){
