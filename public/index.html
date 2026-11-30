@@ -5,6 +5,22 @@
 .quiz-media-item.spotify-embed iframe{min-height:152px;height:152px}
 .one-second-player:empty{display:none}.one-second-player iframe{display:block;width:100%;height:320px;max-height:56vw;min-height:220px;border:0;border-radius:14px;background:#100d19}
 @media(max-width:600px){.quiz-media-item.media-embed iframe{min-height:220px}.one-second-player iframe{height:240px;min-height:200px}}
+
+/* ===== v19: Akinator duel ===== */
+.ak-root{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.ak-root[hidden]{display:none}.ak-panel{max-width:640px;margin:0 auto;display:grid;gap:14px}
+.ak-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.ak-head h2{margin:2px 0;font-size:1.15rem}.ak-head small{opacity:.6;font-weight:500}
+.ak-card{background:var(--card,var(--bg));border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px}
+.ak-card input{width:100%;font-size:16px}.ak-card form{display:flex;gap:8px;flex-wrap:wrap}.ak-card form input{flex:1 1 180px}
+.ak-code{font-size:2.4rem;font-weight:800;letter-spacing:.35em;text-align:center;padding:8px 0 8px .35em;font-variant-numeric:tabular-nums}
+.ak-q{font-size:1.25rem;font-weight:700;margin:0}.ak-ans{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ak-ans .btn{padding:16px 6px;font-weight:800}
+.ak-ans .yes{background:#1f9d57;color:#fff}.ak-ans .no{background:#d64545;color:#fff}.ak-ans .maybe{background:#e0a21b;color:#1b1400}
+.ak-log{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ak-log li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px}.ak-log li.g{border-color:var(--accent)}
+.ak-log .a-yes{color:#1f9d57}.ak-log .a-no{color:#d64545}.ak-log .a-maybe{color:#c88a00}.ak-log .a-w{opacity:.5}
+.ak-warn{background:rgba(224,162,27,.16);border:1px solid #e0a21b;border-radius:12px;padding:10px 12px}
+.ak-invite{position:fixed;z-index:90;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:min(92vw,420px);background:var(--bg);border:1px solid var(--accent);border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.ak-open{overflow:hidden}.ak-entry .row{flex-wrap:wrap;gap:8px}.ak-entry form input{flex:1 1 140px;min-width:0}
+@media(max-width:480px){.ak-code{font-size:1.9rem}.ak-ans .btn{padding:14px 2px}}
 </style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'violet');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','violet')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
@@ -2381,6 +2397,112 @@ function kqSync(){
  kqPingStart();
 }
 var _rm=renderMain;renderMain=function(){_rm();try{kqSync()}catch(e){console.warn('kq16',e)}};
+/* ===== v19: Akinator duel (two players, real time) ===== */
+var AKS={code:null,room:null,unsub:null,hb:null,draft:{},sig:'',inb:null,busy:false,tick:null};
+function akApi(){return window.KQ&&window.KQ.ak}
+function akUid(){return S.session&&S.session.uid}
+function akErr(e){var c=e&&e.code;var m={'not-found':L('Xona topilmadi. Kodni tekshiring.','Комната не найдена. Проверьте код.','Room not found. Check the code.'),full:L('Xona to‘lgan yoki o‘yin boshlangan.','Комната заполнена или игра уже идёт.','The room is full or already started.'),closed:L('Xona yopilgan.','Комната закрыта.','That room is closed.'),'no-user':L('O‘yinchi topilmadi.','Игрок не найден.','Player not found.'),rate:L('Juda ko‘p urinish, birozdan keyin.','Слишком много попыток.','Too many tries, wait a moment.'),'not-host':L('Faqat xona egasi taklif qila oladi.','Приглашать может только хозяин.','Only the host can invite.')};
+ toast(m[c]||L('Aloqa xatosi. Qayta urinib ko‘ring.','Ошибка связи. Повторите.','Connection problem. Please try again.'),3200)}
+function akRun(p){if(AKS.busy)return;AKS.busy=true;Promise.resolve(p).catch(akErr).then(function(){AKS.busy=false;akDraw(true)})}
+function akRoot(){var r=document.getElementById('ak-root');if(!r){r=document.createElement('div');r.id='ak-root';r.className='ak-root';r.hidden=true;document.body.appendChild(r)}return r}
+function akOpen(code){
+ akClose(true);AKS.code=code;AKS.room=null;AKS.sig='';try{localStorage.setItem('kq_ak_room',code)}catch(e){}
+ AKS.unsub=akApi().listen(code,function(d){
+  if(!d){akGone();return}AKS.room=d;akDraw();
+ },function(){toast(L('Aloqa uzildi, qayta ulanmoqda…','Связь потеряна, переподключаемся…','Connection lost, reconnecting…'))});
+ AKS.hb=setInterval(function(){if(AKS.room&&AKS.room.status!=='closed'&&document.visibilityState!=='hidden')akApi().beat(AKS.code,AKS.room.host===akUid()).catch(function(){})},12000);
+ AKS.tick=setInterval(function(){akDraw()},8000);   /* refresh the online dot */
+ akRoot().hidden=false;document.documentElement.classList.add('ak-open');akDraw(true);
+}
+function akClose(keep){if(AKS.unsub)AKS.unsub();if(AKS.hb)clearInterval(AKS.hb);if(AKS.tick)clearInterval(AKS.tick);AKS.unsub=AKS.hb=AKS.tick=null;
+ if(!keep){AKS.code=null;AKS.room=null;try{localStorage.removeItem('kq_ak_room')}catch(e){}var r=akRoot();r.hidden=true;r.innerHTML='';document.documentElement.classList.remove('ak-open')}}
+function akGone(){toast(L('Xona mavjud emas.','Комната больше не существует.','This room no longer exists.'));akClose()}
+function akLeave(){if(!confirm(L('Xonadan chiqasizmi? O‘yin yopiladi.','Выйти из комнаты? Игра закроется.','Leave the room? The game will close.')))return;
+ var c=AKS.code;(AKS.room&&AKS.room.status!=='closed'?akApi().leave(c,me()):Promise.resolve()).then(function(){akClose()})}
+function akOnline(d,host){var t=host?d.hbH:d.hbG;return t&&Date.now()-t<40000}
+function akLog(d){return d.log.length?'<ol class="ak-log">'+d.log.map(function(x){return '<li class="'+(x.k==='g'?'g':'')+'"><span>'+(x.k==='g'?'🎯 ':'')+esc(x.t)+'</span><b class="a-'+(x.a||'w')+'">'+(x.a?{yes:L('Ha','Да','Yes'),no:L('Yo‘q','Нет','No'),maybe:L('Balki','Может быть','Maybe')}[x.a]:'…')+'</b></li>'}).join('')+'</ol>':''}
+function akDraw(force){
+ var d=AKS.room,root=akRoot();if(!d||root.hidden)return;
+ var u=akUid(),isHost=d.host===u,opp=isHost?d.guestName:d.hostName,oppOn=akOnline(d,!isHost);
+ var sig=[d.status,d.phase,d.round,d.log.length,(d.log[d.log.length-1]||{}).a,d.guest,d.winner,d.closedBy,oppOn?1:0,(AKS.busy?1:0)].join('|');
+ if(!force&&sig===AKS.sig)return;AKS.sig=sig;
+ var ae=document.activeElement,keepId=ae&&ae.id&&root.contains(ae)?ae.id:null;
+ root.querySelectorAll('input').forEach(function(i){AKS.draft[i.id]=i.value});
+ var chooser=d.chooser===u,meN=me(),body='',sc=d.scores||{};
+ var head='<header class="ak-head"><div><span class="eyebrow">AKINATOR · '+esc(d.code)+'</span><h2>'+esc(meN)+' <small>vs</small> '+esc(opp||'…')+' <i class="kq-dot'+(oppOn||!d.guest?' on':'')+'"></i></h2></div><div class="row"><span class="badge">'+(sc[d.host]||0)+' : '+(sc[d.guest]||0)+'</span><button class="btn sm" data-ak="leave">'+L('Chiqish','Выйти','Leave')+'</button></div></header>';
+ var warn=d.guest&&d.status==='play'&&!oppOn?'<div class="ak-warn">⚠ '+L(esc(opp)+' bilan aloqa yo‘q. U qaytishini kutamiz…',esc(opp)+' не в сети. Ждём возвращения…',esc(opp)+' seems offline. Waiting for them to come back…')+'</div>':'';
+ var dis=AKS.busy?' disabled':'';
+ if(d.status==='closed'){
+  body='<div class="ak-card"><h3>'+L('O‘yin yopildi','Игра закрыта','Game closed')+'</h3><p class="muted">'+(d.closedBy&&d.closedBy!==meN?esc(d.closedBy)+' '+L('xonadan chiqdi.','покинул(а) комнату.','left the room.'):L('Xona yopildi.','Комната закрыта.','The room was closed.'))+'</p><button class="btn primary" data-ak="done">OK</button></div>';
+ }else if(d.status==='lobby'){
+  var fr=(S.friends||[]).map(function(n){return '<div class="friend-row"><span class="friend-avatar">'+esc(n.slice(0,1).toUpperCase())+'</span><b>'+esc(n)+'</b><i class="kq-dot'+((S.kfrOn||{})[n.toLowerCase()]?' on':'')+'"></i><span class="spacer"></span>'+(isHost&&!d.guest?'<button class="btn sm" data-ak="invite" data-u="'+esc(n)+'">'+L('Taklif','Пригласить','Invite')+'</button>':'')+'</div>'}).join('');
+  body='<div class="ak-card"><h3>'+L('Xona kodi','Код комнаты','Room code')+'</h3><div class="ak-code">'+esc(d.code)+'</div><p class="muted">'+(d.guest?'✅ '+esc(d.guestName)+' '+L('qo‘shildi.','присоединился(ась).','joined.'):L('Do‘stingiz shu kodni kiritsin yoki taklif yuboring.','Друг вводит этот код или примите приглашение.','Your friend enters this code, or send an invitation.'))+'</p>'+
+   (isHost?'<button class="btn primary" data-ak="start"'+(d.guest?'':' disabled')+dis+'>'+L('O‘yinni boshlash','Начать игру','Start the game')+'</button>':'<p class="muted">⏳ '+L('Xona egasi o‘yinni boshlashini kutamiz…','Ждём, пока хозяин начнёт игру…','Waiting for the host to start…')+'</p>')+
+   (isHost&&!d.guest?'<h4>'+L('Do‘stlarni taklif qilish','Пригласить друзей','Invite friends')+'</h4><div class="friend-list">'+(fr||'<p class="muted">'+L('Do‘stlar ro‘yxati bo‘sh. Kodni yuboring.','Друзей пока нет. Отправьте код.','No friends yet. Share the code.')+'</p>')+'</div>':'')+'</div>';
+ }else if(d.phase==='pick'){
+  body=chooser?'<div class="ak-card"><h3>🎭 '+L('Qahramonni yashirincha tanlang','Загадайте персонажа','Choose your secret character')+'</h3><p class="muted">'+L('Faqat siz ko‘rasiz. Raqibingiz savollar bilan topadi.','Видите только вы. Соперник будет угадывать вопросами.','Only you can see it. Your opponent will guess with questions.')+'</p><input id="ak-secret" maxlength="80" autocomplete="off" placeholder="'+L('Masalan: Jek Sparrou','Например: Джек Воробей','e.g. Jack Sparrow')+'"><button class="btn primary" data-ak="ready"'+dis+'>'+L('Tayyor','Готово','Ready')+'</button></div>':
+   '<div class="ak-card"><h3>🔎 '+L('Siz topasiz!','Вы угадываете!','You are guessing!')+'</h3><p class="muted">⏳ '+esc(opp)+' '+L('qahramon o‘ylamoqda…','загадывает персонажа…','is picking a character…')+'</p></div>';
+ }else if(d.phase==='end'){
+  var won=d.winner===u;
+  body='<div class="ak-card"><h3>'+(won?'🏆 '+L('Siz yutdingiz!','Вы победили!','You won!'):'😔 '+L('Bu safar yutqazdingiz','В этот раз проигрыш','You lost this round'))+'</h3><p>'+L('Yashirin qahramon:','Загаданный персонаж:','The secret character was:')+' <b>'+esc(d.reveal)+'</b></p><button class="btn primary" data-ak="rematch"'+dis+'>'+L('Rollarni almashtirib o‘ynash','Реванш с обменом ролями','Rematch (swap roles)')+'</button></div>';
+ }else if(d.phase==='answer'){
+  var q=d.log[d.log.length-1];
+  body=chooser?'<div class="ak-card"><h3>'+(q.k==='g'?'🎯 '+L('Taxmin','Догадка','Final guess'):'❓ '+L('Savol','Вопрос','Question'))+'</h3><p class="ak-q">'+esc(q.t)+'</p><p class="muted">'+L('Sizning qahramoningiz:','Ваш персонаж:','Your character:')+' <b id="ak-mine">…</b></p><div class="ak-ans"><button class="btn yes" data-ak="a" data-a="yes"'+dis+'>'+L('Ha','Да','Yes')+'</button><button class="btn maybe" data-ak="a" data-a="maybe"'+dis+'>'+L('Balki','Может быть','Maybe')+'</button><button class="btn no" data-ak="a" data-a="no"'+dis+'>'+L('Yo‘q','Нет','No')+'</button></div></div>':
+   '<div class="ak-card"><p class="muted">⏳ '+esc(opp)+' '+L('javob bermoqda…','отвечает…','is answering…')+'</p><p class="ak-q">'+esc(q.t)+'</p></div>';
+ }else{   /* phase ask */
+  var qn=d.log.filter(function(x){return x.k==='q'}).length;
+  body=chooser?'<div class="ak-card"><p class="muted">⏳ '+esc(opp)+' '+L('savol o‘ylamoqda…','думает над вопросом…','is thinking of a question…')+'</p><p class="muted">'+L('Sizning qahramoningiz:','Ваш персонаж:','Your character:')+' <b id="ak-mine">…</b></p></div>':
+   '<div class="ak-card"><h3>'+L('Savol bering','Задайте вопрос','Ask a question')+' <small>('+qn+'/'+AKS_QMAX+')</small></h3><form data-akform="q"><input id="ak-q" maxlength="200" autocomplete="off" placeholder="'+L('U haqiqiy odammi?','Это реальный человек?','Is it a real person?')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Отправить','Ask')+'</button></form><form data-akform="g" class="ak-gform"><input id="ak-g" maxlength="80" autocomplete="off" placeholder="'+L('Taxmin: qahramon nomi','Догадка: имя персонажа','Final guess: a name')+'"><button class="btn"'+dis+'>🎯 '+L('Taxmin qilish','Угадать','Guess')+' ('+(AKS_WRONG-(d.wrong||0))+')</button></form></div>';
+ }
+ root.innerHTML='<div class="ak-panel">'+head+warn+body+(d.status==='play'?akLog(d):'')+'</div>';
+ root.querySelectorAll('input').forEach(function(i){if(AKS.draft[i.id]!=null)i.value=AKS.draft[i.id]});
+ if(keepId){var k=document.getElementById(keepId);if(k)k.focus()}
+ var mine=document.getElementById('ak-mine');if(mine)akSecret(mine);
+}
+var AKS_QMAX=25,AKS_WRONG=3;
+function akSecret(el){var fb=window.firebase;try{fb.firestore().doc('rooms/'+AKS.code+'/priv/'+akUid()).get().then(function(s){el.textContent=s.exists?s.data().secret:'—'})}catch(e){}}
+function akNextN(){return AKS.room?AKS.room.log.length:0}
+document.addEventListener('click',function(e){
+ var b=e.target.closest&&e.target.closest('[data-ak]');if(!b||b.disabled)return;var a=b.dataset.ak,api=akApi();if(!api)return;
+ if(a==='leave')akLeave();
+ else if(a==='done')akClose();
+ else if(a==='start')akRun(api.start(AKS.code));
+ else if(a==='invite'){b.disabled=true;api.invite(AKS.code,b.dataset.u).then(function(){toast(L('Taklif yuborildi ✅','Приглашение отправлено ✅','Invitation sent ✅'))},akErr).then(function(){b.disabled=false})}
+ else if(a==='ready'){var v=(document.getElementById('ak-secret')||{}).value||'';if(v.trim().length<2){toast(L('Qahramon nomini kiriting.','Введите имя персонажа.','Enter a character name.'));return}akRun(api.ready(AKS.code,v.trim()))}
+ else if(a==='a'){var n=akNextN()-1;akRun(api.answer(AKS.code,n,b.dataset.a))}
+ else if(a==='rematch')akRun(api.rematch(AKS.code,AKS.room.round));
+},true);
+document.addEventListener('submit',function(e){
+ var f=e.target.closest&&e.target.closest('[data-akform]');if(!f)return;e.preventDefault();var api=akApi(),k=f.dataset.akform,inp=f.querySelector('input'),v=(inp.value||'').trim();
+ if(v.length<2)return;AKS.draft[inp.id]='';inp.value='';akRun(api.ask(AKS.code,akNextN(),k,v));
+},true);
+document.addEventListener('input',function(e){if(e.target.id&&e.target.id.indexOf('ak-')===0)AKS.draft[e.target.id]=e.target.value},true);
+/* entry card on the "Play with friends" page + invitation inbox */
+function akCard(){return '<section class="card pad stack ak-entry"><div><span class="eyebrow">AKINATOR · 2 '+L('o‘yinchi','игрока','players')+'</span><h2>🧞 '+L('Qahramonni toping','Угадай персонажа','Guess the character')+'</h2><p class="muted">'+L('Biri qahramonni yashiradi, ikkinchisi “Ha / Yo‘q / Balki” savollari bilan topadi. Turli telefonlarda real vaqtda.','Один загадывает персонажа, второй угадывает вопросами «Да / Нет / Может быть». В реальном времени на разных телефонах.','One player hides a character, the other guesses with Yes / No / Maybe questions. Real time, on separate phones.')+'</p></div>'+
+ (S.session?'<div class="row"><button class="btn primary" data-akgo="create">'+L('Xona yaratish','Создать комнату','Create a room')+'</button></div><form class="row" data-akgo="join"><input id="ak-joincode" maxlength="8" autocomplete="off" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>':'<p class="muted">'+L('Davom etish uchun tizimga kiring.','Войдите, чтобы продолжить.','Log in to play online.')+'</p>')+'</section>'}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-akgo="create"]');if(!b)return;var api=akApi();if(!api||!S.session)return;b.disabled=true;
+ api.create(me()).then(function(c){akOpen(c)},akErr).then(function(){b.disabled=false})},true);
+document.addEventListener('submit',function(e){var f=e.target.closest&&e.target.closest('form[data-akgo="join"]');if(!f)return;e.preventDefault();var api=akApi(),c=f.querySelector('input').value.trim().toUpperCase();if(!api||!c)return;
+ api.join(c,me()).then(function(code){akOpen(code)},akErr)},true);
+function akInbox(d){
+ var el=document.getElementById('ak-invite');if(!d||(AKS.code&&AKS.room&&AKS.room.status!=='closed')){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='ak-invite';el.className='ak-invite';document.body.appendChild(el)}
+ el.innerHTML='<b>🧞 '+esc(d.from)+'</b> '+L('sizni Akinator o‘yiniga taklif qildi','приглашает вас в Акинатор','invited you to play Akinator')+'<div class="row"><button class="btn primary sm" id="ak-acc">'+L('Qo‘shilish','Принять','Join')+'</button><button class="btn sm" id="ak-dec">'+L('Rad etish','Отклонить','Decline')+'</button></div>';
+ document.getElementById('ak-acc').onclick=function(){el.remove();akApi().clearInbox();akApi().join(d.code,me()).then(akOpen,akErr)};
+ document.getElementById('ak-dec').onclick=function(){el.remove();akApi().clearInbox()};
+}
+function akBoot(){
+ if(!S.session||!akApi()||AKS.inb||!firebase.auth().currentUser)return;
+ AKS.inb=akApi().inbox(akInbox);
+ var last=null;try{last=localStorage.getItem('kq_ak_room')}catch(e){}
+ if(last&&!AKS.code)akApi().join(last,me()).then(akOpen,function(){try{localStorage.removeItem('kq_ak_room')}catch(e){}});   /* come back after a refresh or a dropped connection */
+}
+function akStop(){if(AKS.inb){AKS.inb();AKS.inb=null}akClose();var el=document.getElementById('ak-invite');if(el)el.remove()}
+var _rm2=renderMain;renderMain=function(){_rm2();try{
+ if(S.session)akBoot();else if(AKS.inb)akStop();
+ var m=$('#main');if(S.view==='lobby'&&m&&!m.querySelector('.ak-entry')){var g=m.querySelector('.lobby-grid');if(g)g.insertAdjacentHTML('afterend',akCard())}
+}catch(e){console.warn('akinator',e)}};
+
 /* ---- friends: search registered players (login required) ---- */
 function kqResRows(){var r=S.kfrRes;if(r===undefined||r===null)return '';if(!r.length)return '<p class="muted">'+L('Hech kim topilmadi.','Никого не найдено.','No players found.')+'</p>';
  return r.map(function(x){var has=S.friends.some(function(n){return n.toLowerCase()===x.u.toLowerCase()});return '<div class="friend-row"><span class="friend-avatar">'+esc(x.u.slice(0,1).toUpperCase())+'</span><b>'+esc(x.u)+'</b><i class="kq-dot'+(x.on?' on':'')+'"></i><span class="spacer"></span><button class="btn sm primary" data-k16="fradd" data-v="'+esc(x.u)+'"'+(has?' disabled':'')+'>'+(has?'✓':L('＋ Do‘st','＋ В друзья','＋ Add'))+'</button></div>'}).join('')}

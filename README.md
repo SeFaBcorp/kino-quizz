@@ -1,3 +1,12 @@
+# KinoQuiz v19
+
+## Akinator duel (Play with friends -> Akinator)
+Two players on two phones. One hides a character, the other asks questions and gets **Yes / No / Maybe** (25 questions, 3 wrong guesses). Roles swap on every rematch.
+- **Rooms** live in Firestore `rooms/{CODE}`; the secret is stored in `rooms/{CODE}/priv/{uid}` which only its owner can read, so the opponent cannot peek.
+- **Invitations**: the host presses Invite next to a friend -> `POST /api/rooms/invite` -> the friend gets a banner (collection `inbox`). A room code also works.
+- **Reliability**: every step is a Firestore transaction that names the step it expects, so double taps / retries are ignored; a heartbeat shows when the opponent is offline; a refresh rejoins the room; leaving closes the room for both.
+- **Deploy**: redeploy the server (it publishes the new `firestore.rules` itself) and the `public/` folder.
+
 # KinoQuiz v18
 
 

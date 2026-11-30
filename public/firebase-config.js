@@ -76,6 +76,52 @@ window.addEventListener('load',function(){
   refreshNews:function(){return call('/api/news/refresh','POST',{})}
  };
  window.KQ=API;
+ /* ---- Akinator duel rooms: every change is a Firestore transaction that checks the current state, so a double tap, a retry or a slow
+    connection can never apply the same step twice (each step names the log length / round it expects). ---- */
+ var AK={max:25,wrongMax:3};
+ function me(){return auth.currentUser&&auth.currentUser.uid}
+ function rref(c){return db.doc('rooms/'+String(c).toUpperCase())}
+ function fail(code){var e=new Error(code);e.code=code;throw e}
+ function tx(c,fn){var r=rref(c);return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(d.host!==me()&&d.guest!==me())fail('not-member');var o=fn(d,t,r);return Promise.resolve(o).then(function(patch){if(patch)t.update(r,patch);return d})})})}
+ API.ak={
+  create:function(name){
+   var code=Math.random().toString(36).slice(2,7).toUpperCase().replace(/[IO01]/g,'X');
+   return rref(code).set({code:code,game:'akinator',host:me(),hostName:name,guest:null,guestName:'',status:'lobby',phase:'wait',chooser:null,round:0,log:[],reveal:'',winner:null,scores:{},wrong:0,hbH:Date.now(),hbG:0,closedBy:''}).then(function(){return code})
+  },
+  join:function(code,name){code=String(code||'').trim().toUpperCase();var r=rref(code);
+   return db.runTransaction(function(t){return t.get(r).then(function(s){
+    if(!s.exists)fail('not-found');var d=s.data();
+    if(d.host===me()||d.guest===me())return;                       /* re-joining is fine */
+    if(d.status==='closed')fail('closed');if(d.guest||d.status!=='lobby')fail('full');
+    t.update(r,{guest:me(),guestName:name,hbG:Date.now()})})}).then(function(){return code})},
+  listen:function(code,cb,err){return rref(code).onSnapshot(function(s){cb(s.exists?s.data():null)},err||function(){})},
+  beat:function(code,isHost){var o={};o[isHost?'hbH':'hbG']=Date.now();return rref(code).update(o)},
+  start:function(code){return tx(code,function(d){if(d.host!==me())fail('not-host');if(!d.guest)fail('no-guest');if(d.status!=='lobby')return null;
+   return {status:'play',phase:'pick',chooser:Math.random()<.5?d.host:d.guest,round:1,log:[],reveal:'',winner:null,wrong:0}})},
+  ready:function(code,secret){var sr=db.doc('rooms/'+code+'/priv/'+me());
+   return sr.set({secret:String(secret).slice(0,80)}).then(function(){return tx(code,function(d){if(d.chooser!==me())fail('not-chooser');if(d.phase!=='pick')return null;return {phase:'ask'}})})},
+  ask:function(code,n,kind,text){return tx(code,function(d){
+   if(d.chooser===me())fail('not-guesser');if(d.phase!=='ask'||d.log.length!==n)return null;   /* stale or duplicate tap: ignored */
+   return {phase:'answer',log:d.log.concat([{k:kind,t:String(text).slice(0,200),a:null}])}})},
+  answer:function(code,n,a){var sr=db.doc('rooms/'+code+'/priv/'+me());
+   return sr.get().then(function(ps){var secret=ps.exists?ps.data().secret:'';
+    return tx(code,function(d){
+     if(d.chooser!==me())fail('not-chooser');
+     if(d.phase!=='answer'||d.log.length!==n+1||d.log[n].a)return null;
+     var log=d.log.slice();log[n]=Object.assign({},log[n],{a:a});var g=log[n].k==='g',guesser=d.chooser===d.host?d.guest:d.host;
+     var p={log:log,phase:'ask'},wrong=d.wrong||0;
+     if(g&&a==='yes'){p.winner=guesser}else if(g){wrong++;p.wrong=wrong;if(wrong>=AK.wrongMax)p.winner=d.chooser}
+     if(!p.winner&&log.length>=AK.max)p.winner=d.chooser;
+     if(p.winner){p.phase='end';p.reveal=secret||'?';var sc=Object.assign({},d.scores||{});sc[p.winner]=(sc[p.winner]||0)+1;p.scores=sc}
+     return p})})},
+  rematch:function(code,round){return tx(code,function(d){if(d.phase!=='end'||d.round!==round)return null;
+   return {phase:'pick',chooser:d.chooser===d.host?d.guest:d.host,round:round+1,log:[],reveal:'',winner:null,wrong:0}})},
+  leave:function(code,name){return tx(code,function(d){return d.status==='closed'?null:{status:'closed',closedBy:name}}).catch(function(){})},
+  invite:function(code,u){return call('/api/rooms/invite','POST',{code:code,username:u})},
+  inbox:function(cb){return db.doc('inbox/'+me()).onSnapshot(function(s){cb(s.exists?s.data():null)},function(){})},
+  clearInbox:function(){return db.doc('inbox/'+me()).delete().catch(function(){})}
+ };
+
 
  /* Orders: staff see all, everybody else only their own. Staff need a fresh token (it carries the role). */
  function attachOrders(user,isAdm,g){

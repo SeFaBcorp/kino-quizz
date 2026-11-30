@@ -326,6 +326,19 @@ app.post('/api/friends/remove', needUser, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* ---------- Akinator rooms: invite a friend (the server writes the friend's inbox; clients cannot) ---------- */
+app.post('/api/rooms/invite', needUser, wrap(async (req, res) => {
+  if (!allow('ri:' + req.user.uid, 20, 60e3)) return res.status(429).json({ code: 'rate', error: 'Too many invitations' });
+  const code = String(req.body.code || '').toUpperCase();
+  if (!/^[A-Z0-9]{4,8}$/.test(code)) return res.status(400).json({ code: 'bad-code', error: 'Bad room code' });
+  const room = await db.doc('rooms/' + code).get();
+  if (!room.exists || room.data().host !== req.user.uid || room.data().status !== 'lobby') return res.status(403).json({ code: 'not-host', error: 'Only the host of an open room can invite' });
+  const fid = await uidOfName(req.body.username);
+  if (!fid || fid === req.user.uid) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
+  await db.doc('inbox/' + fid).set({ code, from: room.data().hostName || 'Player', game: 'akinator', t: Date.now() });
+  res.json({ ok: true });
+}));
+
 async function safeFetch(url) {
   for (let hop = 0; hop < 4; hop++) {
     const u = new URL(url);
