@@ -1105,8 +1105,34 @@ html[data-fx] .dashboard-hero .hero-art{filter:drop-shadow(0 20px 40px rgba(0,0,
 html[data-mode="light"] #scene .sc-bg{opacity:.32}
 html[data-mode="light"] #scene .sc-bg::after{background:linear-gradient(rgba(237,245,240,.35),rgba(237,245,240,.55))}
 @media(max-width:700px){#scene .sc-bg{background-position:50% 40%}}
+
+/* v20: per-theme display fonts (Cyrillic/Uzbek letters a font lacks fall back to the default) */
+html[data-preset="doomsday"]{--font-display:'Black Ops One',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="darkside"]{--font-display:'Orbitron',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="webslinger"]{--font-display:'Bangers',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="avengers"]{--font-display:'Russo One',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="darkknight"]{--font-display:'Bebas Neue',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="steel"]{--font-display:'Anton',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="wizard"]{--font-display:'Cinzel Decorative',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="throne"]{--font-display:'Marcellus',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="middleearth"]{--font-display:'Uncial Antiqua',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="gold"]{--font-display:'Limelight',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="webslinger"] h1,html[data-preset="webslinger"] h2{letter-spacing:.03em}
+html[data-preset="darkside"] h1,html[data-preset="darkside"] h2{letter-spacing:.04em}
+#scene .sc-x{position:absolute;inset:0;width:100%;height:100%}
+#scene .sc-ship{position:absolute;left:-30vmin;top:12vh;width:min(46vmin,420px);animation:sc-cruise 70s linear infinite}
+@keyframes sc-cruise{0%{transform:translateX(0)}100%{transform:translateX(calc(100vw + 70vmin))}}
+#scene .sc-saber{position:absolute;bottom:-4vh;width:min(70vmin,620px);height:12px;border-radius:12px;transform-origin:0 50%}
+#scene .sc-saber.r{left:6vw;transform:rotate(-58deg);background:linear-gradient(90deg,#ffe0dc,#ff3b4e);box-shadow:0 0 12px #ff3b4e,0 0 34px #ff1e36,0 0 80px #c4101f;animation:sc-hum 3s ease-in-out infinite}
+#scene .sc-saber.b{left:12vw;transform:rotate(-112deg);background:linear-gradient(90deg,#e6f6ff,#3ba8ff);box-shadow:0 0 12px #3ba8ff,0 0 34px #1e7cff,0 0 80px #0b4fc4;animation:sc-hum 3.6s ease-in-out infinite .6s}
+#scene .sc-hilt{position:absolute;bottom:-4vh;width:16px;height:9vmin;background:linear-gradient(90deg,#2a2a2e,#9aa0aa,#2a2a2e);border-radius:3px}
+@keyframes sc-hum{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+#scene .sc-beam{transform-origin:50% 100%;animation:sc-sweep 9s ease-in-out infinite alternate}
+#scene .sc-beam.b2{animation-duration:12s;animation-direction:alternate-reverse}
+@keyframes sc-sweep{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
+@media(max-width:700px){#scene .sc-saber{width:62vmin}}
 </style>
-<script>var KQ_BUILD='19m'</script><script src="firebase-config.js?v=19m"></script>
+<script>var KQ_BUILD='20'</script><script src="firebase-config.js?v=20"></script>
 <script>
 (function(){
 'use strict';
@@ -1445,12 +1471,13 @@ function resolveMode(){var m=S.theme.mode;if(m==='light'||m==='dark')return m;tr
 var SCENES={
  doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift',bg:'doomsday'},
  darkside:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(255,40,60,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(160,10,25,.35),transparent 70%)',city:'spires',cc:'#050102',ce:'#c4101f',p:'#FF4A3C',pk:'rise',n:22,emblem:'eclipse'},
- webslinger:{glow:'radial-gradient(ellipse 60% 50% at 0% 0%,rgba(61,90,255,.3),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(255,61,77,.25),transparent 60%)',city:'towers',cc:'#070a1c',ce:'#3b6bff',p:'#FFFFFF',pk:'fall',n:14,emblem:'web'},
+ webslinger:{glow:'radial-gradient(ellipse 60% 50% at 0% 0%,rgba(61,90,255,.3),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(255,61,77,.25),transparent 60%)',city:'towers',cc:'#070a1c',ce:'#3b6bff',p:'#FFFFFF',pk:'fall',n:14,emblem:'none'},
  avengers:{glow:'radial-gradient(ellipse 60% 50% at 80% 0%,rgba(240,196,60,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 20% 100%,rgba(200,40,50,.25),transparent 65%)',city:'towers',cc:'#0a0c14',ce:'#F0C43C',p:'#F0C43C',pk:'rise',n:22,emblem:'burst'},
  darkknight:{glow:'radial-gradient(ellipse 50% 60% at 70% 100%,rgba(255,210,31,.2),transparent 65%)',city:'towers',cc:'#030304',ce:'#FFD21F',p:'#B9C2D8',pk:'rain',n:46,emblem:'beam'},
  steel:{glow:'radial-gradient(ellipse 60% 55% at 85% 0%,rgba(255,210,63,.3),transparent 60%),radial-gradient(ellipse 80% 40% at 30% 100%,rgba(215,31,42,.22),transparent 65%)',city:'towers',cc:'#050d2a',ce:'#4F86FF',p:'#FFE58A',pk:'twinkle',n:34,emblem:'sun'},
  wizard:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(227,185,90,.26),transparent 60%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(150,20,40,.3),transparent 70%)',city:'castle',cc:'#0c0407',ce:'#E3B95A',p:'#FFD97A',pk:'twinkle',n:36,emblem:'moon'},
  throne:{glow:'radial-gradient(ellipse 60% 55% at 20% 0%,rgba(143,193,227,.25),transparent 60%),radial-gradient(ellipse 80% 40% at 80% 100%,rgba(224,86,27,.2),transparent 65%)',city:'mountains',cc:'#05080b',ce:'#8FC1E3',p:'#EAF4FA',pk:'fall',n:40,emblem:'frost'},
+ gold:{glow:'radial-gradient(ellipse 55% 60% at 50% 0%,rgba(255,214,102,.34),transparent 62%),radial-gradient(ellipse 90% 35% at 50% 100%,rgba(150,20,40,.38),transparent 70%)',city:'none',cc:'#000',ce:'#F2B93B',p:'#FFD97A',pk:'twinkle',n:44,emblem:'none'},
  middleearth:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(232,190,58,.25),transparent 60%),radial-gradient(ellipse 80% 40% at 30% 100%,rgba(60,140,70,.28),transparent 65%)',city:'hills',cc:'#050a05',ce:'#6bbf6a',p:'#E8D85A',pk:'twinkle',n:30,emblem:'ring'}
 };
 function scRand(seed){var x=seed;return function(){x=(x*9301+49297)%233280;return x/233280}}
@@ -1501,6 +1528,35 @@ function scEmblem(k,c){
  }
  return o+'</svg>';
 }
+
+/* v20: extra scene artwork (original drawings, not film stills) */
+function scWeb(){
+ var r=scRand(21),n=11,R=[],i,j,o='',cx=0,cy=0,L=760;
+ for(i=0;i<n;i++){R.push(Math.PI/2*(i/(n-1))+(r()-.5)*.05)}
+ o+='<g stroke="#EAF0FF" fill="none" stroke-linecap="round">';
+ for(i=0;i<n;i++)o+='<line x1="0" y1="0" x2="'+(Math.cos(R[i])*L).toFixed(1)+'" y2="'+(Math.sin(R[i])*L).toFixed(1)+'" stroke-width="'+(i%3?1.1:1.8)+'" opacity=".75"/>';
+ var drops='';
+ for(j=1;j<=17;j++){var d=j*j*1.6+30+j*14;if(d>L)break;
+  for(i=0;i<n-1;i++){var a1=R[i],a2=R[i+1],x1=Math.cos(a1)*d,y1=Math.sin(a1)*d,x2=Math.cos(a2)*d,y2=Math.sin(a2)*d,mx=(x1+x2)/2,my=(y1+y2)/2,sag=d*.045*(.7+r()*.6),k=Math.hypot(mx,my)||1;
+   o+='<path d="M'+x1.toFixed(1)+','+y1.toFixed(1)+' Q'+(mx-mx/k*sag).toFixed(1)+','+(my-my/k*sag).toFixed(1)+' '+x2.toFixed(1)+','+y2.toFixed(1)+'" stroke-width="'+(.6+r()*.5).toFixed(2)+'" opacity="'+(.35+r()*.4).toFixed(2)+'"/>';
+   if(r()<.18)drops+='<circle cx="'+(mx-mx/k*sag*.5).toFixed(1)+'" cy="'+(my-my/k*sag*.5).toFixed(1)+'" r="'+(1.6+r()*2.2).toFixed(1)+'"/>'}}
+ o+='</g><g fill="#FFFFFF" opacity=".85">'+drops+'</g>';
+ return '<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMinYMin slice" style="opacity:.55"><g transform="translate(-10,-10)">'+o+'</g></svg>'
+ +'<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMaxYMax slice" style="opacity:.28"><g transform="translate(1010,710) scale(-.7,-.7)">'+o+'</g></svg>'
+ +'<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMaxYMin slice"><g stroke="#EAF0FF" stroke-width="1.4" opacity=".55"><line x1="820" y1="0" x2="760" y2="300"/></g><circle cx="760" cy="306" r="5" fill="#D0121F"/></svg>';
+}
+function scShip(){
+ return '<svg class="sc-ship" viewBox="0 0 400 120" fill="#05060a" stroke="#c4101f" stroke-width="1" stroke-opacity=".5"><polygon points="0,60 330,6 400,56 330,104"/><polygon points="250,26 330,6 340,34"/><rect x="300" y="38" width="30" height="22" opacity=".9"/><circle cx="392" cy="56" r="3" fill="#ff5a3c" stroke="none"/><circle cx="8" cy="52" r="2.5" fill="#6fc3ff" stroke="none"/><circle cx="8" cy="68" r="2.5" fill="#6fc3ff" stroke="none"/></svg>'
+ +'<i class="sc-saber r"></i><i class="sc-saber b"></i><i class="sc-hilt" style="left:calc(6vw - 4px);transform:rotate(-58deg);transform-origin:0 100%"></i>';
+}
+function scStatue(){
+ return '<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax meet" style="opacity:.9"><defs><linearGradient id="gld" x1="0" x2="1"><stop offset="0" stop-color="#7a5200"/><stop offset=".45" stop-color="#ffe9a0"/><stop offset="1" stop-color="#9a6a00"/></linearGradient><linearGradient id="bm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></linearGradient></defs>'
+ +'<polygon class="sc-beam" points="500,700 330,0 430,0" fill="url(#bm)" opacity=".45"/><polygon class="sc-beam b2" points="500,700 570,0 670,0" fill="url(#bm)" opacity=".45"/>'
+ +'<g fill="url(#gld)"><rect x="410" y="640" width="180" height="30" rx="4"/><rect x="440" y="610" width="120" height="34" rx="4"/><rect x="478" y="360" width="44" height="256" rx="18"/><path d="M478,420 Q430,380 470,330 L486,350 Q462,382 492,402Z"/><path d="M522,420 Q570,380 530,330 L514,350 Q538,382 508,402Z"/><circle cx="500" cy="318" r="30"/><path d="M500,250 L522,330 L478,330Z" opacity=".95"/><rect x="494" y="470" width="12" height="150"/></g></svg>';
+}
+function scExtra(pk){return pk==='webslinger'?scWeb():pk==='darkside'?scShip():pk==='gold'?scStatue():''}
+var KQ_FONTS={doomsday:'Black+Ops+One',darkside:'Orbitron:wght@600;800',webslinger:'Bangers',avengers:'Russo+One',darkknight:'Bebas+Neue',steel:'Anton',wizard:'Cinzel+Decorative:wght@700',throne:'Marcellus',middleearth:'Uncial+Antiqua',gold:'Limelight'};
+function loadThemeFont(pk){var f=KQ_FONTS[pk];if(!f)return;var id='kqf-'+pk;if(document.getElementById(id))return;var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f+'&display=swap';document.head.appendChild(l)}
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
@@ -1510,7 +1566,7 @@ function renderScene(){
  for(i=0;i<n;i++){var kind=c.pk,k='sc-'+(kind==='rain'?'rain':kind),sz=kind==='rain'?(1+r()*1.6):(2+r()*(kind==='fall'?3.5:4)),dur=(kind==='rain'?1.1+r()*.9:kind==='twinkle'?3+r()*5:9+r()*14).toFixed(1);
   ps+='<span class="sc-p'+(kind==='rain'?' rain':'')+'" style="--x:'+(r()*100).toFixed(1)+'%;--s:'+sz.toFixed(1)+'px;--d:'+dur+'s;--t:-'+(r()*14).toFixed(1)+'s;--dx:'+((r()-.5)*80).toFixed(0)+'px;--pc:'+c.p+';--k:'+k+';'+(kind==='twinkle'?'top:'+(r()*85).toFixed(1)+'%;':'top:0;')+'"></span>'}
  if(c.bg){var big=window.innerWidth>900;el.innerHTML='<div class="sc-bg" style="background-image:url(themes/'+c.bg+(big?'.jpg':'-sm.jpg')+')"></div><div class="sc-glow" style="background:'+c.glow+';opacity:.35"></div>'+ps;return}
- el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
+ el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+scExtra(pk)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
 }
 function applyTheme(){
  var r=document.documentElement,th=S.theme,mode=resolveMode(),pk=PRESETS[th.preset]?th.preset:'violet';
@@ -1519,7 +1575,7 @@ function applyTheme(){
  if(th.custom&&/^#[0-9a-f]{6}$/i.test(th.accent||'')){r.style.setProperty('--accent',th.accent);r.style.setProperty('--on-accent',onColor(th.accent))}
  else{r.style.removeProperty('--accent');r.style.removeProperty('--on-accent')}
  var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',PRESETS[pk][mode].bg);
- r.lang=S.lang;renderScene();
+ r.lang=S.lang;loadThemeFont(pk);renderScene();
 }
 try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(S.theme.mode==='system'){applyTheme();renderMain()}})}catch(e){}
 
