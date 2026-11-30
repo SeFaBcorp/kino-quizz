@@ -1098,9 +1098,15 @@ html:not([data-fx]) #scene,html[data-fx="off"] #scene{display:none}
 html[data-fx] .dashboard-hero{background:linear-gradient(115deg,color-mix(in srgb,var(--hero1) 58%,transparent),color-mix(in srgb,var(--hero2) 30%,transparent) 55%,color-mix(in srgb,var(--hero3) 8%,transparent))!important;backdrop-filter:blur(1.5px)}
 html[data-fx] .dashboard-hero .hero-art{filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
 
-html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] @keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
-@media(max-width:700px){</style>
-<script>var KQ_BUILD='19h'</script><script src="firebase-config.js?v=19h"></script>
+@keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
+/* v19m: picture backdrop for a theme scene (Doomsday). The picture is a background, so it fills the screen; a dark veil keeps text readable. */
+#scene .sc-bg{position:absolute;inset:0;background:#050a07 center 42%/cover no-repeat}
+#scene .sc-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(3,8,5,.18),rgba(3,8,5,.62) 78%),linear-gradient(rgba(3,8,5,.25),rgba(3,8,5,.45))}
+html[data-mode="light"] #scene .sc-bg{opacity:.32}
+html[data-mode="light"] #scene .sc-bg::after{background:linear-gradient(rgba(237,245,240,.35),rgba(237,245,240,.55))}
+@media(max-width:700px){#scene .sc-bg{background-position:50% 40%}}
+</style>
+<script>var KQ_BUILD='19m'</script><script src="firebase-config.js?v=19m"></script>
 <script>
 (function(){
 'use strict';
@@ -1437,7 +1443,7 @@ function resolveMode(){var m=S.theme.mode;if(m==='light'||m==='dark')return m;tr
 
 /* ===== v18 theme scenes ===== */
 var SCENES={
- doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift'},
+ doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift',bg:'doomsday'},
  darkside:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(255,40,60,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(160,10,25,.35),transparent 70%)',city:'spires',cc:'#050102',ce:'#c4101f',p:'#FF4A3C',pk:'rise',n:22,emblem:'eclipse'},
  webslinger:{glow:'radial-gradient(ellipse 60% 50% at 0% 0%,rgba(61,90,255,.3),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(255,61,77,.25),transparent 60%)',city:'towers',cc:'#070a1c',ce:'#3b6bff',p:'#FFFFFF',pk:'fall',n:14,emblem:'web'},
  avengers:{glow:'radial-gradient(ellipse 60% 50% at 80% 0%,rgba(240,196,60,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 20% 100%,rgba(200,40,50,.25),transparent 65%)',city:'towers',cc:'#0a0c14',ce:'#F0C43C',p:'#F0C43C',pk:'rise',n:22,emblem:'burst'},
@@ -1503,6 +1509,7 @@ function renderScene(){
  var small=window.innerWidth<700,n=Math.round(c.n*(small?.5:1)),r=scRand(3),ps='',i;
  for(i=0;i<n;i++){var kind=c.pk,k='sc-'+(kind==='rain'?'rain':kind),sz=kind==='rain'?(1+r()*1.6):(2+r()*(kind==='fall'?3.5:4)),dur=(kind==='rain'?1.1+r()*.9:kind==='twinkle'?3+r()*5:9+r()*14).toFixed(1);
   ps+='<span class="sc-p'+(kind==='rain'?' rain':'')+'" style="--x:'+(r()*100).toFixed(1)+'%;--s:'+sz.toFixed(1)+'px;--d:'+dur+'s;--t:-'+(r()*14).toFixed(1)+'s;--dx:'+((r()-.5)*80).toFixed(0)+'px;--pc:'+c.p+';--k:'+k+';'+(kind==='twinkle'?'top:'+(r()*85).toFixed(1)+'%;':'top:0;')+'"></span>'}
+ if(c.bg){var big=window.innerWidth>900;el.innerHTML='<div class="sc-bg" style="background-image:url(themes/'+c.bg+(big?'.jpg':'-sm.jpg')+')"></div><div class="sc-glow" style="background:'+c.glow+';opacity:.35"></div>'+ps;return}
  el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
 }
 function applyTheme(){
