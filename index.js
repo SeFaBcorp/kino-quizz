@@ -86,7 +86,8 @@ function allow(key, max, windowMs) {
   if (a.length >= max) { buckets.set(key, a); return false; }
   a.push(now); buckets.set(key, a); if (buckets.size > 20000) buckets.clear(); return true;
 }
-const ipOf = req => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+// req.ip is the address the proxy saw (trust proxy = 1). The first X-Forwarded-For value is supplied by the visitor and could be faked to dodge the limits.
+const ipOf = req => String(req.ip || req.socket?.remoteAddress || '').trim();
 
 async function chatOf(uid) { const s = await db.doc('tgLinks/' + uid).get(); return s.exists ? s.data().chatId : null; }
 async function adminChats() {
@@ -160,6 +161,21 @@ async function ensureOwner(email) {
 /* ---------- HTTP API ---------- */
 const app = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+// v27 security headers (a safe set: they do not restrict the scripts the site already uses)
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+  });
+  next();
+});
+// v27 general limit on the API: 240 requests a minute per visitor address
+app.use('/api', (req, res, next) => allow('api:' + ipOf(req), 240, 60e3) ? next() : res.status(429).json({ code: 'rate', error: 'Too many requests, slow down.' }));
 app.use(express.json({ limit: '50kb' }));
 const ORIGINS = [...(E.SITE_ORIGIN || '').split(','), PUBLIC, 'https://' + serviceAccount.project_id + '.web.app', 'https://' + serviceAccount.project_id + '.firebaseapp.com']
   .map(x => x.trim().replace(/\/+$/, '')).filter(Boolean);

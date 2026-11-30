@@ -1209,8 +1209,17 @@ html[data-view="profile"] #main{--font-display:ui-rounded,'Arial Rounded MT Bold
 #kqMusicBtn.on{box-shadow:0 0 0 2px var(--accent),0 0 22px color-mix(in srgb,var(--accent) 60%,transparent)}
 #kqVol{width:100%;max-width:260px;accent-color:var(--accent)}
 @media(min-width:761px){#kqMusicBtn{bottom:22px;right:22px}}
+
+/* v27: deterrents while a quiz is being played (they cannot stop a phone camera or the phone's own screenshot) */
+html[data-play="1"] #main{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-play="1"] #main input,html[data-play="1"] #main textarea{-webkit-user-select:text;user-select:text}
+html[data-play="1"] #main img,html[data-play="1"] #main video{-webkit-user-drag:none;user-drag:none}
+html.kq-away[data-play="1"] #main{filter:blur(24px) brightness(.6);transition:filter .12s}
+#kqWm{position:fixed;inset:0;z-index:13;pointer-events:none;opacity:.075;display:none;background-repeat:repeat}
+html[data-play="1"] #kqWm{display:block}
+@media print{html[data-play="1"] body{display:none!important}}
 </style>
-<script>var KQ_BUILD='24'</script><script src="firebase-config.js?v=24"></script>
+<script>var KQ_BUILD='27'</script><script src="firebase-config.js?v=27"></script>
 <script>
 (function(){
 'use strict';
@@ -1745,6 +1754,29 @@ function kqmSync(){
  function first(){document.removeEventListener('pointerdown',first);document.removeEventListener('keydown',first);if(KQM.on){KQM.preset=null;kqmSync();if(KQM.ctx&&KQM.ctx.state==='suspended')KQM.ctx.resume()}}
  document.addEventListener('pointerdown',first);document.addEventListener('keydown',first);
 })();
+
+/* ===== v27 play-screen guard: faint watermark with the player's name, no right-click/drag, blur when the tab is hidden or a screenshot key is pressed ===== */
+var kqWmKey='';
+function kqWm(){
+ var el=document.getElementById('kqWm');if(!el){el=document.createElement('div');el.id='kqWm';el.setAttribute('aria-hidden','true');document.body.appendChild(el)}
+ var who=String((typeof me==='function'?me():'')||'KinoQuiz').slice(0,24).replace(/[<>&"']/g,''),d=new Date(),tag=who+' · '+d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+ if(tag===kqWmKey)return;kqWmKey=tag;
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" width="260" height="170"><text x="130" y="85" transform="rotate(-24 130 85)" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#888">'+tag+'</text></svg>';
+ el.style.backgroundImage='url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';
+}
+(function(){
+ var H=document.documentElement,t=null;
+ function away(on,ms){clearTimeout(t);if(on){H.classList.add('kq-away');if(ms)t=setTimeout(function(){H.classList.remove('kq-away')},ms)}else H.classList.remove('kq-away')}
+ document.addEventListener('visibilitychange',function(){away(document.visibilityState==='hidden')});
+ document.addEventListener('contextmenu',function(e){if(H.getAttribute('data-play')==='1'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName))e.preventDefault()});
+ document.addEventListener('dragstart',function(e){if(H.getAttribute('data-play')==='1')e.preventDefault()});
+ function shot(e){
+  if(H.getAttribute('data-play')!=='1')return;
+  var k=e.key,mac=e.metaKey&&e.shiftKey&&/^[345]$/.test(k),win=e.metaKey&&e.shiftKey&&/^s$/i.test(k);
+  if(k==='PrintScreen'||mac||win){away(true,1500);try{navigator.clipboard&&navigator.clipboard.writeText('KinoQuiz').catch(function(){})}catch(x){}}
+  if((e.ctrlKey||e.metaKey)&&/^[ps]$/i.test(k)&&!/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||''))e.preventDefault()}
+ document.addEventListener('keydown',shot);document.addEventListener('keyup',shot);
+})();
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
@@ -1813,7 +1845,7 @@ function renderTop(){
 }
 function render(){applyTheme();renderRail();renderTop();renderMain()}
 function renderMain(){
- var v=S.q.trim()?'search':S.view;document.documentElement.setAttribute('data-view',v);if(v==='create'&&!isAdmin())v='lobby';
+ var v=S.q.trim()?'search':S.view;document.documentElement.setAttribute('data-view',v);document.documentElement.setAttribute('data-play',S.play?'1':'0');kqWm();if(v==='create'&&!isAdmin())v='lobby';
  try{var fxKey=v+(S.play?':'+S.play.cid+':'+S.play.i+':'+(S.play.done?'d':''):'');$('#main').innerHTML='<div class="wrap'+(fxKey!==fxLastKey?' enter':'')+'">'+(VIEWS[v]||VIEWS.dashboard)()+'</div>';fxLastKey=fxKey}
  catch(err){console.error('KinoQuiz render error:',err);$('#main').innerHTML='<div class="wrap"><section class="card pad stack"><h1>KinoQuiz had a hiccup</h1><p class="muted">The page could not be displayed. Your saved quizzes have not been deleted.</p><button class="btn primary" data-a="go" data-v="dashboard">Reload dashboard</button></section></div>'}
  fxTilt=null;
