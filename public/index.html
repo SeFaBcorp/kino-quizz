@@ -1148,8 +1148,8 @@ html[data-preset] h1,html[data-preset] h2,html[data-preset] .brand-text,html[dat
 html[data-preset="violet"] body,html[data-preset="sunset"] body,html[data-preset="ocean"] body,html[data-preset="emerald"] body,html[data-preset="rose"] body{font-family:var(--font-body)}
 #scene .sc-met{position:absolute;top:-10vh;width:3px;height:16vmin;border-radius:3px;background:linear-gradient(#fff,#ffb84a 40%,rgba(255,80,20,0));transform:rotate(25deg);filter:drop-shadow(0 0 8px #ff7a1a);animation:sc-met 6s linear infinite;opacity:0}
 @keyframes sc-met{0%{transform:translate(0,0) rotate(25deg);opacity:0}8%{opacity:1}60%{opacity:1}100%{transform:translate(-55vw,115vh) rotate(25deg);opacity:0}}
-#scene .sc-flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(120,255,170,.45),transparent 65%);opacity:0;animation:sc-flash 9s infinite}
-@keyframes sc-flash{0%,92%,100%{opacity:0}93%{opacity:.9}94%{opacity:.1}96%{opacity:.7}}
+#scene .sc-flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(120,255,170,.45),transparent 65%);opacity:0;animation:sc-flash 6.5s infinite}
+@keyframes sc-flash{0%,88%,100%{opacity:0}89%{opacity:.9}91%{opacity:.1}93%{opacity:.7}96%{opacity:0}}
 #scene .sc-bat{position:absolute;left:-12vmin;width:min(9vmin,70px);fill:#000;animation:sc-batfly var(--d) linear var(--t) infinite;opacity:.85}
 @keyframes sc-batfly{0%{transform:translate(0,var(--y)) scale(1)}50%{transform:translate(60vw,calc(var(--y) - 8vh)) scale(1.35,.85)}100%{transform:translate(125vw,calc(var(--y) + 4vh)) scale(1)}}
 #scene .sc-cloud{position:absolute;left:-30vw;width:36vw;height:11vh;border-radius:50%;background:radial-gradient(ellipse,rgba(255,255,255,.22),transparent 70%);animation:sc-cloud var(--d) linear var(--t) infinite}
@@ -1166,8 +1166,24 @@ html[data-preset="violet"] body,html[data-preset="sunset"] body,html[data-preset
 #scene .sc-arc{position:absolute;right:4vw;top:7vh;width:min(72vmin,620px);height:min(72vmin,620px)}
 #scene .sc-moon2{position:absolute;right:7vw;top:8vh;width:min(26vmin,240px)}
 @media(max-width:700px){#scene .sc-eye,#scene .sc-moon2{opacity:.6}}
+
+/* v21: phone-only fixes (desktop untouched) */
+@media(max-width:760px){
+ html,body{overflow-x:clip;max-width:100%}
+ #scene,.aurora{max-width:100vw;overflow:hidden}
+ .empty-studio{flex-direction:column;align-items:center;text-align:center;gap:12px;padding:24px 18px}
+ .empty-studio>div:not(.empty-studio-mark){width:100%}
+ .empty-studio p{margin-left:auto;margin-right:auto}
+ .empty-studio>.btn{margin:4px auto 0}
+ .prof-guest .row{justify-content:center}
+ .prof-guest .btn{min-width:160px;justify-content:center}
+ .wrap{padding-left:max(15px,env(safe-area-inset-left,0px));padding-right:max(15px,env(safe-area-inset-right,0px))}
+ .wrap>*{margin-left:auto;margin-right:auto;max-width:100%}
+ .card .btn.primary{justify-content:center}
+ .head,.section-top{gap:10px}
+}
 </style>
-<script>var KQ_BUILD='20'</script><script src="firebase-config.js?v=20"></script>
+<script>var KQ_BUILD='22'</script><script src="firebase-config.js?v=22"></script>
 <script>
 (function(){
 'use strict';
