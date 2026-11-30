@@ -41,6 +41,25 @@
 .qr-score{display:flex;gap:6px;flex-wrap:wrap}.qr-chip{padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:.85rem}.qr-chip.me{border-color:var(--accent)}
 .qr-board{display:grid;gap:6px}.qr-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.qr-row.me{border-color:var(--accent);background:rgba(120,120,120,.1)}
 .qr-entry select,.qr-entry input[type=text]{width:100%}.qr-entry form.row{display:flex;gap:8px}
+
+/* v19e: room-code font, round intro + winner animations */
+.ak-code,.qr-entry #qr-joincode,.ak-entry #ak-joincode,.ak-root .ak-code{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.ak-code{font-weight:700;letter-spacing:.3em}
+.qr-entry #qr-joincode,.ak-entry #ak-joincode{letter-spacing:.18em;font-weight:600}
+.qr-entry #qr-joincode::placeholder,.ak-entry #ak-joincode::placeholder{text-transform:none;letter-spacing:.02em;font-family:inherit;font-weight:400;opacity:.7}
+.qr-intro{display:grid;justify-items:center;text-align:center;gap:6px;padding:46px 12px;animation:qrIn .5s cubic-bezier(.2,.9,.3,1.2) both}
+.qr-intro-no{letter-spacing:.5em;font-weight:700;opacity:.75;animation:qrSlide .7s .1s both}
+.qr-intro-n{font-size:min(34vw,9rem);font-weight:900;line-height:1;background:linear-gradient(135deg,var(--accent),#fff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:qrBoom .9s .25s cubic-bezier(.2,1.4,.3,1) both,qrGlow 1.6s 1.2s ease-in-out infinite alternate}
+.qr-intro-t{font-size:1.5rem;font-weight:800;animation:qrSlide .7s .7s both}.qr-intro-p{padding:6px 16px;border:1px solid var(--accent);border-radius:999px;margin-top:8px;animation:qrSlide .7s 1.1s both}.qr-intro-s{opacity:.8;animation:qrSlide .7s 1.5s both}
+.qr-q{animation:qrIn .4s both}.qr-win{text-align:center;animation:qrBoom .6s cubic-bezier(.2,1.4,.3,1) both;position:relative;overflow:hidden}.qr-win h3{font-size:1.5rem}
+.qr-confetti{font-size:2.4rem;animation:qrFloat 1.2s ease-out both}.qr-win.none{animation:qrIn .4s both}
+.qr-row{animation:qrSlide .5s both}.qr-medal{font-size:1.4rem}.qr-pop{animation:qrBoom .6s both}
+@keyframes qrIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes qrSlide{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes qrBoom{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:scale(1)}}
+@keyframes qrGlow{from{filter:drop-shadow(0 0 4px var(--accent))}to{filter:drop-shadow(0 0 22px var(--accent))}}
+@keyframes qrFloat{0%{opacity:0;transform:translateY(20px) scale(.6)}60%{opacity:1}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.qr-intro,.qr-intro *,.qr-win,.qr-win *,.qr-row,.qr-q,.qr-pop{animation:none!important}}
 </style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'violet');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','violet')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
@@ -2567,14 +2586,14 @@ document.addEventListener('submit',function(e){
 },true);
 var _rm3=renderMain;renderMain=function(){_rm3();try{if(S.view==='friends')frPage();else if(FRS.unsub){FRS.unsub();FRS.unsub=null;FRS.sel=null}}catch(e){console.warn('friends page',e)}};
 /* ===== v19d: LIVE quiz lobby (1-8 players on their own phones) ===== */
-var QRS={code:null,room:null,unsub:null,hb:null,tick:null,sig:'',seen:{},busy:false,draft:'',fired:{}},QR_LIMIT=25000;
+var QRS={code:null,room:null,unsub:null,hb:null,tick:null,sig:'',seen:{},busy:false,draft:'',fired:{}},QR_LIMIT=30000;
 function qrApi(){return window.KQ&&window.KQ.qr}
 function qrCol(){return colById(QRS.room&&QRS.room.cid)}
 function qrErr(e){akErr(e)}
 function qrRoot(){var r=document.getElementById('qr-root');if(!r){r=document.createElement('div');r.id='qr-root';r.className='ak-root';r.hidden=true;document.body.appendChild(r)}return r}
 function qrOrder(cid){var c=colById(cid);if(!c)return[];var o=[];CATS.forEach(function(k,ci){var part=c.items.map(function(it,ix){return{ix:ix,cat:it.cat}}).filter(function(x){return x.cat===ci});if($('#qr-shuf')?$('#qr-shuf').checked:S.shuffleQ)part=shuffle(part);part.forEach(function(x){o.push(x.ix)})});return o}
 function qrOpen(code){
- qrClose(true);QRS.code=code;QRS.room=null;QRS.sig='';QRS.seen={};QRS.fired={};try{localStorage.setItem('kq_qr_room',code)}catch(e){}
+ qrClose(true);QRS.code=code;QRS.room=null;QRS.sig='';QRS.seen={};QRS.fired={};QRS.tries={};try{localStorage.setItem('kq_qr_room',code)}catch(e){}
  QRS.unsub=qrApi().listen(code,function(d){if(!d){toast(L('Xona mavjud emas.','Комната больше не существует.','This room no longer exists.'));qrClose();return}QRS.room=d;qrDraw()},function(){toast(L('Aloqa uzildi, qayta ulanmoqda…','Связь потеряна, переподключаемся…','Connection lost, reconnecting…'))});
  QRS.hb=setInterval(function(){if(QRS.room&&QRS.room.status!=='closed'&&document.visibilityState!=='hidden')qrApi().beat(QRS.code).catch(function(){})},12000);
  QRS.tick=setInterval(qrTick,500);
@@ -2586,49 +2605,60 @@ function qrOnline(p){return p&&Date.now()-(p.hb||0)<40000}
 function qrSorted(d){return Object.keys(d.players).map(function(u){return Object.assign({u:u},d.players[u])}).sort(function(a,b){return (b.s||0)-(a.s||0)})}
 function qrRun(p){if(QRS.busy)return;QRS.busy=true;Promise.resolve(p).catch(qrErr).then(function(){QRS.busy=false})}
 /* the host owns the clock: closes the question when everyone online answered or time is up, then moves on after the results */
+function qrInfo(d){var c=qrCol();if(!c)return null;var cats=[],i,cat;for(i=0;i<=d.i&&i<d.order.length;i++){cat=c.items[d.order[i]].cat;if(cats[cats.length-1]!==cat)cats.push(cat)}
+ var it=c.items[d.order[d.i]];return{it:it,round:cats.length,rounds:new Set(d.order.map(function(x){return c.items[x].cat})).size,pts:cats.length}}
+function qrNewRound(d,i){var c=qrCol();return i+1<d.order.length&&c.items[d.order[i+1]].cat!==c.items[d.order[i]].cat}
+/* the host owns the clock: intro -> question (30 s) -> who found it -> next question / next round */
 function qrTick(){
- var d=QRS.room;if(!d||d.status!=='play')return;var key=d.i+d.phase;if(!QRS.seen[key])QRS.seen[key]=Date.now();
+ var d=QRS.room;if(!d)return;if(d.status==='lobby'){QRS.seen={};QRS.fired={};QRS.tries={};return}if(d.status!=='play')return;
+ var key=d.i+d.phase;if(!QRS.seen[key])QRS.seen[key]=Date.now();
  var el=Date.now()-QRS.seen[key],bar=document.getElementById('qr-bar');
  if(d.phase==='q'&&bar){var left=Math.max(0,1-el/QR_LIMIT);bar.style.width=(left*100)+'%';var tm=document.getElementById('qr-sec');if(tm)tm.textContent=Math.ceil(left*QR_LIMIT/1000)}
  if(d.host!==akUid())return;
- var online=Object.keys(d.players).filter(function(u){return qrOnline(d.players[u])||u===d.host}),all=online.every(function(u){return d.ans&&d.ans[u]});
- var go=(d.phase==='q'&&(el>=QR_LIMIT||all))||(d.phase==='reveal'&&el>=6000);
- if(go&&!QRS.fired[key]){QRS.fired[key]=1;qrApi().next(QRS.code,d.i,d.phase).catch(function(){delete QRS.fired[key]})}
+ var go=(d.phase==='intro'&&el>=3800)||(d.phase==='q'&&el>=QR_LIMIT)||(d.phase==='reveal'&&el>=4800);
+ if(go&&!QRS.fired[key]){QRS.fired[key]=1;qrApi().next(QRS.code,d.i,d.phase,qrNewRound(d,d.i)).catch(function(){delete QRS.fired[key]})}
 }
 function qrDraw(force){
  var d=QRS.room,root=qrRoot();if(!d||root.hidden)return;var u=akUid(),isHost=d.host===u;
- var ans=d.ans||{},sig=[d.status,d.phase,d.i,Object.keys(d.players).join(),Object.keys(ans).length,QRS.busy?1:0,d.status==='lobby'?Object.keys(d.players).map(function(k){return qrOnline(d.players[k])?1:0}).join(''):''].join('|');
+ var sig=[d.status,d.phase,d.i,Object.keys(d.players).join(),QRS.busy?1:0,(d.win||{}).u,QRS.tries&&QRS.tries[d.i],d.status==='lobby'?Object.keys(d.players).map(function(k){return qrOnline(d.players[k])?1:0}).join(''):''].join('|');
  if(!force&&sig===QRS.sig)return;QRS.sig=sig;
  var ae=document.activeElement,keep=ae&&ae.id&&root.contains(ae)?ae.id:null;var inp=document.getElementById('qr-ans');if(inp)QRS.draft=inp.value;
- var c=qrCol(),players=qrSorted(d),dis=QRS.busy?' disabled':'',body='';
+ var c=qrCol(),players=qrSorted(d),dis=QRS.busy?' disabled':'',body='',info=d.status==='play'?qrInfo(d):null;
  var head='<header class="ak-head"><div><span class="eyebrow">LIVE · '+esc(d.code)+'</span><h2>'+esc(c?c.title:'—')+'</h2></div><div class="row"><span class="badge">👥 '+players.length+'/8</span><button class="btn sm" data-qr="leave">'+L('Chiqish','Выйти','Leave')+'</button></div></header>';
+ var names='<div class="qr-score">'+players.map(function(p){return '<span class="qr-chip'+(p.u===u?' me':'')+'"><i class="kq-dot'+(qrOnline(p)?' on':'')+'"></i> '+esc(p.n)+'</span>'}).join('')+'</div>';   /* no points are shown during the game */
  if(d.status==='closed'){body='<div class="ak-card"><h3>'+L('Xona yopildi','Комната закрыта','Room closed')+'</h3><p class="muted">'+(d.closedBy&&d.closedBy!==me()?esc(d.closedBy)+' '+L('o‘yinni tugatdi.','завершил(а) игру.','ended the game.'):'')+'</p><button class="btn primary" data-qr="done">OK</button></div>'}
  else if(d.status==='lobby'){
   var fr=(S.friends||[]).map(function(n){return '<div class="friend-row"><span class="friend-avatar">'+esc(n.slice(0,1).toUpperCase())+'</span><b>'+esc(n)+'</b><i class="kq-dot'+((S.kfrOn||{})[n.toLowerCase()]?' on':'')+'"></i><span class="spacer"></span>'+(isHost&&players.length<8?'<button class="btn sm" data-qr="invite" data-u="'+esc(n)+'">'+L('Taklif','Пригласить','Invite')+'</button>':'')+'</div>'}).join('');
   body='<div class="ak-card"><h3>'+L('Xona kodi','Код комнаты','Room code')+'</h3><div class="ak-code">'+esc(d.code)+'</div><p class="muted">'+L('Do‘stlar kodni kiritadi yoki taklif oladi. 2–8 o‘yinchi.','Друзья вводят код или принимают приглашение. 2–8 игроков.','Friends enter this code or accept your invitation. 2–8 players.')+'</p></div>'+
    '<div class="ak-card"><h3>'+L('O‘yinchilar','Игроки','Players')+'</h3><div class="qr-players">'+players.map(function(p){return '<div class="qr-pl"><span class="friend-avatar">'+esc(p.n.slice(0,1).toUpperCase())+'</span><b>'+(p.u===d.host?'👑 ':'')+esc(p.n)+'</b><i class="kq-dot'+(qrOnline(p)?' on':'')+'"></i></div>'}).join('')+'</div>'+
+   '<p class="muted small-note">'+L('Qoidalar: savolni birinchi topgan g‘olib bo‘ladi. 1-bosqich — 1 ball, 2-bosqich — 2 ball va hokazo.','Правила: кто первым нашёл ответ — выигрывает вопрос. Раунд 1 — 1 очко, раунд 2 — 2 очка и так далее.','Rules: whoever finds the answer first wins the question. Round 1 is worth 1 point, round 2 is worth 2, and so on.')+'</p>'+
    (isHost?'<button class="btn primary" data-qr="start"'+(players.length<2?' disabled':'')+dis+'>'+L('O‘yinni boshlash','Начать игру','Start the game')+' ('+d.order.length+' '+L('savol','вопросов','questions')+')</button>'+(players.length<2?'<p class="muted small-note">'+L('Kamida 2 o‘yinchi kerak.','Нужно минимум 2 игрока.','You need at least 2 players.')+'</p>':''):'<p class="muted">⏳ '+L('Xona egasi o‘yinni boshlashini kutamiz…','Ждём, пока хозяин начнёт игру…','Waiting for the host to start…')+'</p>')+'</div>'+
    (isHost?'<div class="ak-card"><h4>'+L('Do‘stlarni taklif qilish','Пригласить друзей','Invite friends')+'</h4><div class="friend-list">'+(fr||'<p class="muted">'+L('Do‘stlar yo‘q. Kodni yuboring.','Друзей нет. Отправьте код.','No friends yet. Share the code.')+'</p>')+'</div></div>':'');
  }else if(d.status==='end'){
-  var medal=['🥇','🥈','🥉'];
-  body='<div class="ak-card"><h3>🏆 '+L('Yakuniy natija','Итоги','Final results')+'</h3><div class="qr-board">'+players.map(function(p,i){return '<div class="qr-row'+(p.u===u?' me':'')+'"><span>'+(medal[i]||(i+1)+'.')+'</span><b>'+esc(p.n)+'</b><span class="spacer"></span><b>'+(p.s||0)+'</b></div>'}).join('')+'</div>'+(isHost?'<button class="btn primary" data-qr="again"'+dis+'>'+L('Yana o‘ynash','Сыграть ещё','Play again')+'</button>':'<p class="muted">⏳ '+L('Xona egasi yangi o‘yin boshlashi mumkin.','Хозяин может начать новую игру.','The host can start another round.')+'</p>')+'</div>';
- }else{
-  var it=c&&c.items[d.order[d.i]],mine=ans[u],n=d.order.length;
-  var score='<div class="qr-score">'+players.map(function(p){var a=ans[p.u];return '<span class="qr-chip'+(p.u===u?' me':'')+'">'+esc(p.n)+' <b>'+(p.s||0)+'</b>'+(d.phase==='q'?(a?' ✓':''):(a?(a.ok?' <i class="a-yes">+'+a.p+'</i>':' <i class="a-no">✗</i>'):' <i class="a-w">–</i>'))+((p.st||0)>=2?' 🔥'+p.st:'')+'</span>'}).join('')+'</div>';
-  var prog='<div class="row between"><span class="lbl-up">'+(it?esc(t('c_'+CATS[it.cat])):'')+'</span><span class="muted">'+(d.i+1)+' / '+n+'</span></div>';
+  var medal=['🥇','🥈','🥉'],mine=(d.players[u]||{}).s||0;
+  body='<div class="ak-card qr-pop"><h3>🏆 '+L('O‘yin tugadi','Игра окончена','Game over')+'</h3><div class="qr-board">'+players.map(function(p,i){return '<div class="qr-row'+(p.u===u?' me':'')+'" style="animation-delay:'+(i*.15)+'s"><span class="qr-medal">'+(medal[i]||(i+1)+'.')+'</span><b>'+esc(p.n)+'</b></div>'}).join('')+'</div><p class="muted">'+L('Sizning balingiz','Ваш счёт','Your score')+': <b>'+mine+'</b></p>'+(isHost?'<button class="btn primary" data-qr="again"'+dis+'>'+L('Yana o‘ynash','Сыграть ещё','Play again')+'</button>':'<p class="muted">⏳ '+L('Xona egasi yangi o‘yin boshlashi mumkin.','Хозяин может начать новую игру.','The host can start another round.')+'</p>')+'</div>';
+ }else if(d.phase==='intro'&&info){
+  var rn=info.round,ptsTxt=rn+' '+(rn===1?L('ball','очко','point'):L('ball','очка','points'));
+  body='<div class="qr-intro"><div class="qr-intro-no">'+L('BOSQICH','РАУНД','ROUND')+'</div><div class="qr-intro-n">'+rn+'</div><div class="qr-intro-t">'+esc(t('c_'+CATS[info.it.cat]))+'</div><div class="qr-intro-p">'+L('Har bir savol','Каждый вопрос','Every question')+' = '+ptsTxt+'</div><div class="qr-intro-s">'+L('Birinchi topgan yutadi!','Кто первый найдёт — тот победил!','First to find it wins!')+'</div></div>';
+ }else if(info){
+  var it=info.it,n=d.order.length,prog='<div class="row between"><span class="lbl-up">'+L('Bosqich','Раунд','Round')+' '+info.round+' · '+esc(t('c_'+CATS[it.cat]))+'</span><span class="muted">'+(d.i+1)+' / '+n+'</span></div>';
   if(d.phase==='q'){
-   body=prog+'<div class="bar"><i id="qr-bar" style="width:100%;transition:none"></i></div>'+score+'<div class="ak-card"><div class="row between"><p class="ak-q">'+esc(it?it.q:'')+'</p><span class="badge">⏱ <span id="qr-sec">25</span></span></div><div id="qr-media" class="quiz-media-grid"></div>'+
-    (mine?'<div class="attempt-note '+(mine.ok?'success':'')+'">'+(mine.ok?'✓ '+L('To‘g‘ri!','Верно!','Correct!')+' +'+mine.p:'✗ '+L('Noto‘g‘ri.','Неверно.','Not quite.'))+' · '+L('Boshqalarni kutamiz…','Ждём остальных…','Waiting for the others…')+'</div>':
-    '<form data-qrform="1"><input type="text" id="qr-ans" autocomplete="off" placeholder="'+L('Javobingiz','Ваш ответ','Your answer')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Ответить','Lock in')+'</button></form><p class="muted small-note">'+L('Bitta urinish. Tezroq va ketma-ket to‘g‘ri javob = ko‘proq ball 🔥','Одна попытка. Быстрее и серией — больше очков 🔥','One try. Faster answers and streaks score more 🔥')+'</p>')+'</div>';
+   var tr=(QRS.tries||{})[d.i]||0,locked=tr>=3;
+   body=prog+'<div class="bar"><i id="qr-bar" style="width:100%;transition:none"></i></div>'+names+'<div class="ak-card qr-q"><div class="row between"><p class="ak-q">'+esc(it.q)+'</p><span class="badge">⏱ <span id="qr-sec">30</span></span></div><div id="qr-media" class="quiz-media-grid"></div>'+
+    (locked?'<div class="attempt-note">'+L('3 ta urinish tugadi. Boshqalar topadimi?','Попытки закончились. Найдёт ли кто-то другой?','Your 3 tries are used. Will someone else find it?')+'</div>':
+    (tr?'<div class="attempt-note">'+L('Noto‘g‘ri. Yana ','Неверно. Осталось попыток: ','Not quite. ')+(3-tr)+(S.lang==='en'?(3-tr===1?' try left.':' tries left.'):'')+'</div>':'')+
+    '<form data-qrform="1"><input type="text" id="qr-ans" autocomplete="off" placeholder="'+L('Javobingiz','Ваш ответ','Your answer')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Ответить','Answer')+'</button></form><p class="muted small-note">'+L('Tezroq bo‘ling — birinchi topgan ball oladi!','Спешите — очко получает первый!','Be quick — the first to find it takes the point!')+'</p>')+'</div>';
   }else{
-   body=prog+score+'<div class="ak-card"><h3>'+L('Natijalar','Результаты раунда','Round results')+'</h3><div class="qr-board">'+players.map(function(p,i){var a=ans[p.u];return '<div class="qr-row'+(p.u===u?' me':'')+'"><span>'+(i+1)+'.</span><b>'+esc(p.n)+'</b><span class="spacer"></span>'+(a?(a.ok?'<i class="a-yes">+'+a.p+'</i>':'<i class="a-no">✗</i>'):'<i class="a-w">'+L('javob yo‘q','нет ответа','no answer')+'</i>')+'<b>'+(p.s||0)+'</b></div>'}).join('')+'</div>'+(isHost?'<button class="btn primary" data-qr="next"'+dis+'>'+(d.i+1>=n?L('Yakun','Финал','Finish'):L('Keyingi savol','Следующий вопрос','Next question'))+'</button>':'<p class="muted small-note">'+L('Keyingi savol tez orada…','Следующий вопрос скоро…','Next question coming up…')+'</p>')+'</div>';
+   var w=d.win,last=d.i+1>=n;
+   body=prog+names+'<div class="ak-card qr-win'+(w?'':' none')+'">'+(w?'<div class="qr-confetti" aria-hidden="true">🎉✨🎊</div><h3>'+(w.u===u?L('Siz topdingiz!','Вы нашли ответ!','You found it!'):esc(w.n)+' '+L('topdi!','нашёл(а) ответ!','found the answer!'))+'</h3>':'<h3>⌛ '+L('Hech kim topa olmadi','Никто не нашёл ответ','Nobody found it this time')+'</h3>')+
+    (isHost?'<button class="btn primary" data-qr="next"'+dis+'>'+(last?L('Yakun','Финал','Finish'):L('Keyingisi','Дальше','Next'))+'</button>':'<p class="muted small-note">'+(last?L('Natijalar tez orada…','Скоро итоги…','Results coming up…'):L('Keyingi savol tez orada…','Следующий вопрос скоро…','Next question coming up…'))+'</p>')+'</div>';
   }
  }
  var off=Object.keys(d.players).filter(function(k){return k!==u&&d.status==='play'&&!qrOnline(d.players[k])});
  var warn=off.length?'<div class="ak-warn">⚠ '+off.map(function(k){return esc(d.players[k].n)}).join(', ')+' '+L('aloqada emas. O‘yin ularsiz davom etadi.','не в сети. Игра идёт без них.','offline. The game continues without them.')+'</div>':'';
  root.innerHTML='<div class="ak-panel">'+head+warn+body+'</div>';
  var inp2=document.getElementById('qr-ans');if(inp2&&QRS.draft)inp2.value=QRS.draft;if(keep){var k=document.getElementById(keep);if(k)k.focus()}
- if(d.status==='play'&&d.phase==='q'&&it)qrMedia(it,d.i);
+ if(d.status==='play'&&d.phase==='q'&&info)qrMedia(info.it,d.i);
 }
 async function qrMedia(it,i){
  var key=QRS.code+i,host=document.getElementById('qr-media');if(!host||!it)return;
@@ -2643,20 +2673,22 @@ document.addEventListener('click',function(e){
  else if(a==='leave'){if(!confirm(L('Xonadan chiqasizmi?','Выйти из комнаты?','Leave the room?')))return;var c=QRS.code;(QRS.room&&QRS.room.status!=='closed'?api.leave(c,me()):Promise.resolve()).then(function(){qrClose()})}
  else if(a==='start')qrRun(api.start(QRS.code,qrOrder(QRS.room.cid)));
  else if(a==='again')qrRun(api.again(QRS.code,qrOrder(QRS.room.cid)));
- else if(a==='next'){var d=QRS.room;QRS.fired[d.i+d.phase]=1;qrRun(api.next(QRS.code,d.i,d.phase))}
+ else if(a==='next'){var d=QRS.room;QRS.fired[d.i+d.phase]=1;qrRun(api.next(QRS.code,d.i,d.phase,qrNewRound(d,d.i)))}
  else if(a==='invite'){b.disabled=true;api.invite(QRS.code,b.dataset.u).then(function(){toast(L('Taklif yuborildi ✅','Приглашение отправлено ✅','Invitation sent ✅'))},qrErr).then(function(){b.disabled=false})}
 },true);
 document.addEventListener('submit',function(e){
  var f=e.target.closest&&e.target.closest('[data-qrform]');if(!f)return;e.preventDefault();
- var d=QRS.room,inp=f.querySelector('input'),v=(inp.value||'').trim();if(!d||!v||d.phase!=='q'||(d.ans||{})[akUid()])return;
- var it=qrCol().items[d.order[d.i]],ok=String(it.answer||'').split('||').some(function(x){return answerMatches(v,x)})||answerMatches(v,it.answer||''),ms=Date.now()-(QRS.seen[d.i+'q']||Date.now());
- QRS.draft='';inp.value='';qrRun(qrApi().answer(QRS.code,d.i,ok,ms));
+ var d=QRS.room,inp=f.querySelector('input'),v=(inp.value||'').trim();if(!d||!v||d.phase!=='q'||d.win||QRS.busy)return;
+ QRS.tries=QRS.tries||{};if((QRS.tries[d.i]||0)>=3)return;
+ var info=qrInfo(d),it=info.it,ok=answerMatches(v,it.answer||'');inp.value='';QRS.draft='';
+ if(!ok){QRS.tries[d.i]=(QRS.tries[d.i]||0)+1;QRS.sig='';qrDraw(true);return}
+ QRS.busy=true;qrApi().claim(QRS.code,d.i,info.pts,me()).then(function(won){if(!won)toast(L('Kechikdingiz, boshqa o‘yinchi birinchi topdi.','Опоздали: другой игрок был быстрее.','Too late, someone was faster.'),2600)},qrErr).then(function(){QRS.busy=false;QRS.sig='';qrDraw(true)})
 },true);
 /* entry card (replaces the old one-device lobby card) + room code join */
 function qrCard(){
  var cols=(allCollections?allCollections():S.cols).filter(function(c){return c&&Array.isArray(c.items)&&c.items.length&&canPlay(c)});
  if(!S.session)return '<section class="card pad stack qr-entry"><div><span class="eyebrow">02 · LIVE</span><h2>'+L('Jonli xona','Живая комната','Live lobby')+'</h2></div><p class="muted">'+L('Do‘stlar bilan onlayn o‘ynash uchun tizimga kiring.','Войдите, чтобы играть с друзьями онлайн.','Log in to play online with friends.')+'</p><button class="btn primary" data-a="openlogin">'+esc(t('login'))+'</button></section>';
- return '<section class="card pad stack qr-entry"><div><span class="eyebrow">02 · LIVE · 2–8 '+L('o‘yinchi','игроков','players')+'</span><h2>🎮 '+L('Jonli viktorina xonasi','Живая комната викторины','Live quiz lobby')+'</h2><p class="muted">'+L('Har kim o‘z telefonida. Savollar hammaga bir vaqtda, tezlik va ketma-ket to‘g‘ri javoblar uchun ball.','Каждый на своём телефоне. Вопросы у всех одновременно, очки за скорость и серии.','Everyone on their own phone. Same question for all at once, points for speed and streaks.')+'</p></div>'+
+ return '<section class="card pad stack qr-entry"><div><span class="eyebrow">02 · LIVE · 2–8 '+L('o‘yinchi','игроков','players')+'</span><h2>🎮 '+L('Jonli viktorina xonasi','Живая комната викторины','Live quiz lobby')+'</h2><p class="muted">'+L('Har kim o‘z telefonida. Savol hammaga bir vaqtda: birinchi topgan g‘olib bo‘ladi.','Каждый на своём телефоне. Вопрос у всех одновременно: побеждает тот, кто нашёл ответ первым.','Everyone on their own phone. The same question for all at once: the first to find the answer wins it.')+'</p></div>'+
   '<label>'+L('Viktorina to‘plami','Подборка','Collection')+'<select id="qr-col">'+cols.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>'}).join('')+'</select></label>'+
   '<label class="check-row"><input type="checkbox" id="qr-shuf"'+(S.shuffleQ?' checked':'')+'> '+L('Savollarni aralashtirish','Перемешать вопросы','Shuffle questions')+'</label>'+
   '<button class="btn primary" data-qrgo="create"'+(cols.length?'':' disabled')+'>'+L('Xona yaratish','Создать комнату','Create a room')+'</button>'+

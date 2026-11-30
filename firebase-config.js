@@ -93,7 +93,7 @@ window.addEventListener('load',function(){
  function qtx(c,fn){var r=qref(c);return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(!d.players||!d.players[me()])fail('not-member');var p=fn(d,t);if(p)t.update(r,p);return d})})}
  API.qr={
   create:function(name,cid,order){var code=Math.random().toString(36).slice(2,7).toUpperCase().replace(/[IO01]/g,'X'),pl={};pl[me()]={n:name,s:0,st:0,hb:Date.now()};
-   return qref(code).set({code:code,game:'quiz',host:me(),hostName:name,cid:cid,order:order,status:'lobby',players:pl,i:0,phase:'',ans:{},closedBy:''}).then(function(){return code})},
+   return qref(code).set({code:code,game:'quiz',host:me(),hostName:name,cid:cid,order:order,status:'lobby',players:pl,i:0,phase:'',win:null,closedBy:''}).then(function(){return code})},
   join:function(code,name){code=String(code||'').trim().toUpperCase();var r=qref(code);
    return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(d.players[me()])return;
     if(d.status==='closed')fail('closed');if(d.status!=='lobby')fail('full');if(Object.keys(d.players).length>=QR.max)fail('full');
@@ -101,15 +101,16 @@ window.addEventListener('load',function(){
   listen:function(code,cb,err){return qref(code).onSnapshot(function(s){cb(s.exists?s.data():null)},err||function(){})},
   beat:function(code){var o={};o['players.'+me()+'.hb']=Date.now();return qref(code).update(o)},
   start:function(code,order){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.status==='play')return null;
-   var o={status:'play',order:order||d.order,i:0,phase:'q',ans:{}};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0;o['players.'+u+'.st']=0});return o})},
-  answer:function(code,i,ok,ms){return qtx(code,function(d){if(d.phase!=='q'||d.i!==i||d.ans[me()])return null;   /* late, duplicate or double tap: ignored */
-   var me_=d.players[me()],st=me_.st||0,pts=ok?500+Math.round(500*Math.max(0,1-Math.max(0,ms)/25000))+Math.min(st,5)*50:0,o={};
-   o['ans.'+me()]={ok:!!ok,p:pts,ms:Math.max(0,Math.round(ms))};o['players.'+me()+'.s']=(me_.s||0)+pts;o['players.'+me()+'.st']=ok?st+1:0;return o})},
-  next:function(code,i,from){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.i!==i||d.phase!==from)return null;
-   if(from==='q')return {phase:'reveal'};
+   var o={status:'play',order:order||d.order,i:0,phase:'intro',win:null};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0});return o})},
+  /* RACE: the first correct answer wins the question. The transaction lets exactly one claim through; everybody else is told "too late". */
+  claim:function(code,i,pts,name){return qtx(code,function(d){if(d.phase!=='q'||d.i!==i||d.win)return null;
+   var o={win:{u:me(),n:name,p:pts},phase:'reveal'};o['players.'+me()+'.s']=((d.players[me()]||{}).s||0)+Math.max(1,Math.min(10,pts|0));return o}).then(function(d){return !d.win&&d.phase==='q'&&d.i===i})},
+  next:function(code,i,from,newRound){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.i!==i||d.phase!==from)return null;
+   if(from==='intro')return {phase:'q'};
+   if(from==='q')return {phase:'reveal'};                       /* time is up, nobody found it */
    if(i+1>=d.order.length)return {status:'end',phase:'end'};
-   return {i:i+1,phase:'q',ans:{}}})},
-  again:function(code,order){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.status!=='end')return null;var o={status:'lobby',phase:'',i:0,ans:{},order:order||d.order};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0;o['players.'+u+'.st']=0});return o})},
+   return {i:i+1,phase:newRound?'intro':'q',win:null}})},
+  again:function(code,order){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.status!=='end')return null;var o={status:'lobby',phase:'',i:0,win:null,order:order||d.order};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0});return o})},
   leave:function(code,name){return qtx(code,function(d){if(d.status==='closed')return null;
    if(d.host===me())return {status:'closed',closedBy:name};var o={};o['players.'+me()]=firebase.firestore.FieldValue.delete();return o}).catch(function(){})},
   invite:function(code,u){return call('/api/rooms/invite','POST',{code:code,username:u})}
