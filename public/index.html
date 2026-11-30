@@ -1201,8 +1201,16 @@ html[data-preset="violet"] body,html[data-preset="sunset"] body,html[data-preset
 @keyframes sc-arc{0%,80%{opacity:0}82%{opacity:.9}83%{opacity:.2}85%{opacity:1}88%{opacity:.3}89%{opacity:1}92%{opacity:.4}95%{opacity:.8}100%{opacity:0}}
 #scene .sc-rock{position:absolute;left:48.3%;top:48.6%;width:1.1%;aspect-ratio:1;background:#1a1d16;border-radius:30% 60% 40% 50%;box-shadow:0 0 6px rgba(255,120,30,.7);opacity:0;animation:sc-rock 6.5s ease-out infinite}
 @keyframes sc-rock{0%,88%{opacity:0;transform:translate(0,0) rotate(0)}89%{opacity:1}100%{opacity:0;transform:translate(var(--rx),var(--ry)) rotate(var(--rr))}}
+
+/* v24: the Profile screen keeps the standard fonts whatever the theme is; everything else keeps the theme font */
+html[data-view="profile"] #main{--font-display:ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;--font-body:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-family:var(--font-body);font-synthesis:auto}
+#kqMusicBtn{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:14;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(10px);color:var(--ink);font-size:20px;cursor:pointer;display:none;place-items:center;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+#kqMusicBtn.show{display:grid}
+#kqMusicBtn.on{box-shadow:0 0 0 2px var(--accent),0 0 22px color-mix(in srgb,var(--accent) 60%,transparent)}
+#kqVol{width:100%;max-width:260px;accent-color:var(--accent)}
+@media(min-width:761px){#kqMusicBtn{bottom:22px;right:22px}}
 </style>
-<script>var KQ_BUILD='23'</script><script src="firebase-config.js?v=23"></script>
+<script>var KQ_BUILD='24'</script><script src="firebase-config.js?v=24"></script>
 <script>
 (function(){
 'use strict';
@@ -1650,6 +1658,93 @@ function scClash(img){
 }
 function scFit(){var st=document.getElementById('scStage');if(!st)return;var W=window.innerWidth,H=window.innerHeight,k=Math.max(W/1920,H/1080),w=1920*k,h=1080*k,py=W<=700?.40:.42;st.style.width=w+'px';st.style.height=h+'px';st.style.left=((W-w)/2)+'px';st.style.top=((H-h)*py)+'px'}
 window.addEventListener('resize',scFit);
+
+/* ===== v24 theme music: original ambient music made live in the browser (no copyrighted audio). To use your own licensed track for a theme, put themes/music/<theme>.mp3 on the site. ===== */
+var KQM={ctx:null,master:null,wet:null,stop:null,on:false,vol:.5,preset:null,audio:null};
+try{var kqm0=JSON.parse(localStorage.getItem('kq_music')||'{}');KQM.on=kqm0.on===true;if(typeof kqm0.vol==='number')KQM.vol=Math.max(0,Math.min(1,kqm0.vol))}catch(e){}
+var KQ_MUSIC={
+ doomsday:{root:55,pad:[0,6,7,12],wave:'sawtooth',cut:420,bpm:48,beat:'heart',arp:.22,sc:[0,3,5,7,10],oct:2,aw:'sine',noise:'wind'},
+ darkside:{root:49,pad:[0,7,12],wave:'sawtooth',cut:650,bpm:92,beat:'march',arp:.3,sc:[0,1,3,5,7,8],oct:2,aw:'sawtooth',noise:null},
+ webslinger:{root:110,pad:[0,4,7],wave:'triangle',cut:2600,bpm:124,beat:'pulse8',arp:.7,sc:[0,2,4,7,9],oct:2,aw:'triangle',noise:null},
+ avengers:{root:98,pad:[0,7,12,16],wave:'sawtooth',cut:1500,bpm:88,beat:'march',arp:.55,sc:[0,2,4,7,9,11],oct:2,aw:'triangle',noise:null},
+ darkknight:{root:41,pad:[0,7,12],wave:'sawtooth',cut:300,bpm:66,beat:'pulse8',arp:.12,sc:[0,3,5,7],oct:1,aw:'sine',noise:'rain'},
+ steel:{root:65,pad:[0,7,12,16],wave:'triangle',cut:2000,bpm:72,beat:'none',arp:.5,sc:[0,2,4,7,9],oct:2,aw:'sine',noise:'wind'},
+ wizard:{root:87,pad:[0,3,7,10],wave:'sine',cut:1800,bpm:60,beat:'none',arp:.6,sc:[0,2,3,7,8,11],oct:3,aw:'sine',noise:null},
+ throne:{root:73,pad:[0,7,12],wave:'sawtooth',cut:500,bpm:78,beat:'march',arp:.2,sc:[0,2,3,5,7,8],oct:2,aw:'sawtooth',noise:'wind'},
+ middleearth:{root:82,pad:[0,7,12,14],wave:'triangle',cut:1700,bpm:64,beat:'none',arp:.5,sc:[0,2,3,5,7,9,10],oct:2,aw:'triangle',noise:null},
+ gold:{root:131,pad:[0,4,7,11],wave:'triangle',cut:3000,bpm:96,beat:'pulse8',arp:.6,sc:[0,2,4,5,7,9,11],oct:1,aw:'sine',noise:null}
+};
+window.KQM=KQM;
+function kqmSave(){try{localStorage.setItem('kq_music',JSON.stringify({on:KQM.on,vol:KQM.vol}))}catch(e){}}
+function kqmCtx(){
+ if(KQM.ctx)return KQM.ctx;
+ var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+ var c=new AC(),m=c.createGain();m.gain.value=KQM.vol*.55;m.connect(c.destination);
+ var len=c.sampleRate*2.6,buf=c.createBuffer(2,len,c.sampleRate),ch,i;
+ for(ch=0;ch<2;ch++){var d=buf.getChannelData(ch);for(i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.4)}
+ var cv=c.createConvolver();cv.buffer=buf;var wet=c.createGain();wet.gain.value=.55;cv.connect(wet);wet.connect(m);
+ KQM.ctx=c;KQM.master=m;KQM.wet=cv;return c;
+}
+function kqmStopAll(){
+ if(KQM.stop){try{KQM.stop()}catch(e){}KQM.stop=null}
+ if(KQM.audio){try{KQM.audio.pause()}catch(e){}KQM.audio=null}
+ KQM.preset=null;
+}
+function kqmGen(pk){
+ var rec=KQ_MUSIC[pk],c=kqmCtx();if(!rec||!c)return;
+ if(c.state==='suspended')c.resume();
+ var nodes=[],tm=null,dead=false,out=c.createGain();out.gain.value=0;out.gain.linearRampToValueAtTime(1,c.currentTime+2.5);
+ out.connect(KQM.master);out.connect(KQM.wet);nodes.push(out);
+ function hz(semi,oct){return rec.root*Math.pow(2,(semi+12*(oct||0))/12)}
+ // pad: slow evolving chord through a moving low-pass
+ var lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=rec.cut;lp.Q.value=.8;lp.connect(out);nodes.push(lp);
+ var lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=.07;lg.gain.value=rec.cut*.45;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();nodes.push(lfo);
+ rec.pad.forEach(function(sm,k){[-6,6].forEach(function(det){var o=c.createOscillator(),g=c.createGain();o.type=rec.wave;o.frequency.value=hz(sm,k===0?0:1);o.detune.value=det;g.gain.value=k===0?.07:.04;o.connect(g);g.connect(lp);o.start();nodes.push(o)})});
+ // noise bed
+ if(rec.noise){var nl=c.sampleRate*2,nb=c.createBuffer(1,nl,c.sampleRate),nd=nb.getChannelData(0),q;for(q=0;q<nl;q++)nd[q]=Math.random()*2-1;
+  var ns=c.createBufferSource();ns.buffer=nb;ns.loop=true;var nf=c.createBiquadFilter(),ng=c.createGain();
+  if(rec.noise==='rain'){nf.type='highpass';nf.frequency.value=3200;ng.gain.value=.035}else{nf.type='lowpass';nf.frequency.value=520;ng.gain.value=.06;var wl=c.createOscillator(),wg=c.createGain();wl.frequency.value=.11;wg.gain.value=240;wl.connect(wg);wg.connect(nf.frequency);wl.start();nodes.push(wl)}
+  ns.connect(nf);nf.connect(ng);ng.connect(out);ns.start();nodes.push(ns)}
+ function tone(f,t,dur,type,vol,atk){var o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+(atk||.01));g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05)}
+ function thump(t,vol){var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(34,t+.22);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.34);o.connect(g);g.connect(out);o.start(t);o.stop(t+.4)}
+ var beatLen=60/rec.bpm,next=c.currentTime+.4,step=0;
+ function sched(){
+  if(dead)return;
+  while(next<c.currentTime+.6){
+   var t=next,bar=step%8;
+   if(rec.beat==='heart'){thump(t,.5);thump(t+beatLen*.28,.32)}
+   else if(rec.beat==='march'){if(bar%2===0)thump(t,.42);if(bar%4===2)thump(t,.3);tone(hz(0,0),t,beatLen*.9,'sawtooth',.06,.03)}
+   else if(rec.beat==='pulse8'){tone(hz(bar%4===3?7:0,0),t,beatLen*.45,'triangle',.11,.005);tone(hz(bar%4===1?3:0,0),t+beatLen*.5,beatLen*.4,'triangle',.07,.005)}
+   if(Math.random()<rec.arp){var sm=rec.sc[Math.floor(Math.random()*rec.sc.length)],oc=rec.oct+(Math.random()<.35?1:0);tone(hz(sm,oc),t+(Math.random()<.4?beatLen*.5:0),beatLen*2.2,rec.aw,.09,.02)}
+   if(bar===0&&Math.random()<.5)tone(hz(rec.pad[Math.floor(Math.random()*rec.pad.length)],rec.oct+1),t,beatLen*5,'sine',.045,.8);
+   next+=beatLen*(rec.beat==='pulse8'?.5:1);step++}
+  tm=setTimeout(sched,150)}
+ sched();
+ KQM.stop=function(){dead=true;clearTimeout(tm);var t=c.currentTime;try{out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(0,t+.6)}catch(e){}setTimeout(function(){nodes.forEach(function(n){try{n.stop&&n.stop()}catch(e){}try{n.disconnect()}catch(e){}})},800)};
+}
+function kqmStart(pk){
+ KQM.preset=pk;
+ var a=new Audio('themes/music/'+pk+'.mp3');a.loop=true;a.volume=KQM.vol;KQM.audio=a;
+ var fell=false;function fall(){if(fell||KQM.preset!==pk)return;fell=true;KQM.audio=null;kqmGen(pk)}
+ a.addEventListener('error',fall,{once:true});
+ var pr=a.play();if(pr&&pr.catch)pr.catch(function(e){if(e&&e.name==='NotAllowedError'){KQM.preset=null;KQM.audio=null}else fall()});
+}
+function kqmSync(){
+ var pk=document.documentElement.getAttribute('data-preset'),has=!!KQ_MUSIC[pk],b=document.getElementById('kqMusicBtn');
+ if(b){b.classList.toggle('show',has);b.classList.toggle('on',has&&KQM.on);b.textContent=KQM.on?'🔊':'🔇'}
+ if(!KQM.on||!has){kqmStopAll();return}
+ if(KQM.preset===pk)return;
+ kqmStopAll();kqmStart(pk);
+}
+(function(){
+ function mk(){if(document.getElementById('kqMusicBtn'))return;var b=document.createElement('button');b.id='kqMusicBtn';b.type='button';b.setAttribute('aria-label','Theme music');b.textContent='🔇';document.body.appendChild(b);b.addEventListener('click',function(){KQM.on=!KQM.on;kqmSave();kqmSync();var k=document.getElementById('kqMusicChk');if(k)k.checked=KQM.on});kqmSync()}
+ if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk);
+ document.addEventListener('change',function(e){if(e.target&&e.target.id==='kqMusicChk'){KQM.on=e.target.checked;kqmSave();kqmSync()}});
+ document.addEventListener('input',function(e){if(e.target&&e.target.id==='kqVol'){KQM.vol=e.target.value/100;if(KQM.master)KQM.master.gain.value=KQM.vol*.55;if(KQM.audio)KQM.audio.volume=KQM.vol;kqmSave()}});
+ // browsers only allow sound after a tap: start saved music on the first touch/click
+ function first(){document.removeEventListener('pointerdown',first);document.removeEventListener('keydown',first);if(KQM.on){KQM.preset=null;kqmSync();if(KQM.ctx&&KQM.ctx.state==='suspended')KQM.ctx.resume()}}
+ document.addEventListener('pointerdown',first);document.addEventListener('keydown',first);
+})();
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
@@ -1668,7 +1763,7 @@ function applyTheme(){
  if(th.custom&&/^#[0-9a-f]{6}$/i.test(th.accent||'')){r.style.setProperty('--accent',th.accent);r.style.setProperty('--on-accent',onColor(th.accent))}
  else{r.style.removeProperty('--accent');r.style.removeProperty('--on-accent')}
  var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',PRESETS[pk][mode].bg);
- r.lang=S.lang;loadThemeFont(pk);renderScene();
+ r.lang=S.lang;loadThemeFont(pk);renderScene();kqmSync();
 }
 try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){if(S.theme.mode==='system'){applyTheme();renderMain()}})}catch(e){}
 
@@ -1718,7 +1813,7 @@ function renderTop(){
 }
 function render(){applyTheme();renderRail();renderTop();renderMain()}
 function renderMain(){
- var v=S.q.trim()?'search':S.view;if(v==='create'&&!isAdmin())v='lobby';
+ var v=S.q.trim()?'search':S.view;document.documentElement.setAttribute('data-view',v);if(v==='create'&&!isAdmin())v='lobby';
  try{var fxKey=v+(S.play?':'+S.play.cid+':'+S.play.i+':'+(S.play.done?'d':''):'');$('#main').innerHTML='<div class="wrap'+(fxKey!==fxLastKey?' enter':'')+'">'+(VIEWS[v]||VIEWS.dashboard)()+'</div>';fxLastKey=fxKey}
  catch(err){console.error('KinoQuiz render error:',err);$('#main').innerHTML='<div class="wrap"><section class="card pad stack"><h1>KinoQuiz had a hiccup</h1><p class="muted">The page could not be displayed. Your saved quizzes have not been deleted.</p><button class="btn primary" data-a="go" data-v="dashboard">Reload dashboard</button></section></div>'}
  fxTilt=null;
@@ -2096,6 +2191,7 @@ function profAppearance(){
   '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(t('mode'))+'</span><div class="seg" style="align-self:flex-start">'+['system','light','dark'].map(function(m){return '<button data-a="mode" data-v="'+m+'" aria-pressed="'+(th.mode===m)+'">'+esc(t('m_'+m))+'</button>'}).join('')+'</div></div>'+
   '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(L('RANG PALITRASI','ЦВЕТОВАЯ ПАЛИТРА','COLOR PALETTE'))+'</span><div class="presets">'+Object.keys(PRESETS).map(function(k){var pp=PRESETS[k],cc=pp[resolveMode()];return '<button class="preset" data-a="preset" data-v="'+k+'" aria-pressed="'+(th.preset===k)+'" style="--pb:'+cc.bg+';--ps:'+cc.surface+';--pa:'+cc.accent+';--pi:'+cc.ink+';--ph:'+pp.hero[1]+'"><span class="pv"><i></i><i></i><i></i></span>'+esc(pp.name)+'</button>'}).join('')+'</div></div>'+
   '<label class="fx-toggle"><input type="checkbox" data-a="fx"'+(th.fx!==false?' checked':'')+'> ✨ '+esc(L('Mavzu sahnasi va animatsiya','Сцена и анимация темы','Theme scene & animation'))+'</label>'+
+  '<div class="stack" style="gap:6px"><label class="fx-toggle"><input type="checkbox" id="kqMusicChk"'+(KQM.on?' checked':'')+'> 🎵 '+esc(L('Mavzu musiqasi','Музыка темы','Theme music'))+'</label><input type="range" id="kqVol" min="0" max="100" value="'+Math.round(KQM.vol*100)+'" aria-label="Volume"></div>'+
   '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(t('accent'))+'</span><div class="swatches">'+SWATCH.map(function(c){return '<button class="sw" style="background:'+c+'" data-a="accent" data-v="'+c+'" aria-label="'+c+'" aria-pressed="'+(th.custom&&th.accent.toLowerCase()===c.toLowerCase())+'"></button>'}).join('')+'<input type="color" id="accentpick" value="'+esc(th.accent)+'" aria-label="'+esc(t('accent'))+'"></div></div>'+
   '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(L('Til','Язык','Language'))+'</span><div class="seg" style="align-self:flex-start">'+langs+'</div></div>'+
   '<div class="preview"><button class="btn primary" type="button">'+esc(t('play'))+'</button><span class="badge paid">'+esc(t('paid'))+'</span><span class="badge free">'+esc(t('free'))+'</span></div>'+
