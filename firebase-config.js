@@ -1,4 +1,5 @@
 /* KinoQuiz Firebase layer. The web apiKey below is public by design; security comes from firestore.rules + server. */
+window.KQ_CFG_BUILD='19g';
 window.KQ_CONFIG={apiKey:"AIzaSyDLXZCEc69FZf4k0S1G-eARPdFTM6v-IZA",authDomain:"kino-quizz.firebaseapp.com",projectId:"kino-quizz",storageBucket:"kino-quizz.firebasestorage.app",messagingSenderId:"630969836830",appId:"1:630969836830:web:fa000b1503744b486c550f"};
 /* URL of your bot/email server (after deploying on Render), no trailing slash */
 window.KQ_SERVER="https://kino-quizz.onrender.com";

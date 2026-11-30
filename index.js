@@ -164,7 +164,7 @@ app.use((req, res, next) => {
   res.set({ 'Access-Control-Allow-Origin': o && ORIGINS.includes(o) ? o : ORIGINS[0] || '*', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
   if (req.method === 'OPTIONS') return res.sendStatus(204); next();
 });
-app.use(express.static(path.join(__dir, 'public')));
+app.use(express.static(path.join(__dir, 'public'), { setHeaders: (res, f) => { if (/\.(html|js|css|webmanifest)$/.test(f)) res.setHeader('Cache-Control', 'no-cache, must-revalidate'); } }));   // phones always re-check the page and scripts
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e); res.status(500).json({ error: 'server error', code: 'server/error' }); });
 const needUser = async (req, res, next) => {
   try { req.user = await auth.verifyIdToken((req.headers.authorization || '').replace('Bearer ', '')); next(); }

@@ -49,17 +49,41 @@
 .qr-entry #qr-joincode::placeholder,.ak-entry #ak-joincode::placeholder{text-transform:none;letter-spacing:.02em;font-family:inherit;font-weight:400;opacity:.7}
 .qr-intro{display:grid;justify-items:center;text-align:center;gap:6px;padding:46px 12px;animation:qrIn .5s cubic-bezier(.2,.9,.3,1.2) both}
 .qr-intro-no{letter-spacing:.5em;font-weight:700;opacity:.75;animation:qrSlide .7s .1s both}
-.qr-intro-n{font-size:min(34vw,9rem);font-weight:900;line-height:1;background:linear-gradient(135deg,var(--accent),#fff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:qrBoom .9s .25s cubic-bezier(.2,1.4,.3,1) both,qrGlow 1.6s 1.2s ease-in-out infinite alternate}
+.qr-intro-n{font-size:min(34vw,9rem);font-weight:900;line-height:1;color:var(--accent);animation:qrBoom .9s .25s cubic-bezier(.2,1.4,.3,1) both,qrGlow 1.6s 1.2s ease-in-out infinite alternate}
 .qr-intro-t{font-size:1.5rem;font-weight:800;animation:qrSlide .7s .7s both}.qr-intro-p{padding:6px 16px;border:1px solid var(--accent);border-radius:999px;margin-top:8px;animation:qrSlide .7s 1.1s both}.qr-intro-s{opacity:.8;animation:qrSlide .7s 1.5s both}
 .qr-q{animation:qrIn .4s both}.qr-win{text-align:center;animation:qrBoom .6s cubic-bezier(.2,1.4,.3,1) both;position:relative;overflow:hidden}.qr-win h3{font-size:1.5rem}
 .qr-confetti{font-size:2.4rem;animation:qrFloat 1.2s ease-out both}.qr-win.none{animation:qrIn .4s both}
 .qr-row{animation:qrSlide .5s both}.qr-medal{font-size:1.4rem}.qr-pop{animation:qrBoom .6s both}
+@supports((-webkit-background-clip:text) or (background-clip:text)){.qr-intro-n{background:linear-gradient(135deg,var(--accent),#fff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}}
 @keyframes qrIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 @keyframes qrSlide{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes qrBoom{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:scale(1)}}
 @keyframes qrGlow{from{filter:drop-shadow(0 0 4px var(--accent))}to{filter:drop-shadow(0 0 22px var(--accent))}}
 @keyframes qrFloat{0%{opacity:0;transform:translateY(20px) scale(.6)}60%{opacity:1}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.qr-intro,.qr-intro *,.qr-win,.qr-win *,.qr-row,.qr-q,.qr-pop{animation:none!important}}
+
+/* v19g: every picture / video keeps its own proportions inside the frame (no zoom, no crop) */
+:root:root:root .quiz-media-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start;gap:12px}
+:root:root:root .quiz-media-grid>.quiz-media-item:only-child{grid-column:1/-1}
+:root:root:root .quiz-media-item{display:grid;justify-items:center;align-content:center;padding:8px;overflow:hidden;background:#100d19;border-radius:14px}
+:root:root:root .quiz-media-item img,:root:root:root .quiz-media-item video{width:auto;height:auto;max-width:100%;max-height:min(62vh,520px);object-fit:contain;object-position:center;margin:0 auto;display:block;background:transparent;border-radius:10px}
+:root:root:root .quiz-media-item video{min-width:min(100%,220px)}
+:root:root:root .quiz-media-item.media-embed{display:block;padding:0}
+.kq-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.kq-frame.sp{aspect-ratio:auto;height:152px}
+:root:root:root .kq-frame iframe{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;border:0;border-radius:0}
+.kq-cover{position:absolute;pointer-events:none;z-index:2;color:#fff}   /* clicks pass through to the player underneath */
+.kq-cover.top{left:0;right:0;top:0;height:max(58px,17%);background:linear-gradient(#000 70%,transparent)}
+.kq-cover.full{inset:0;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 45%,#150f26),#0b0816);display:grid;place-items:center;text-align:center}
+.kq-cover.sp{left:0;top:0;bottom:0;width:calc(100% - 84px);background:#121212}
+.kq-cover-in{display:grid;gap:6px;justify-items:center}.kq-cover-in small{opacity:.75}
+.kq-eq{display:flex;gap:4px;align-items:flex-end;height:28px}.kq-eq i{width:5px;height:30%;background:var(--accent);border-radius:3px}.kq-eq.big{height:54px}.kq-eq.big i{width:8px;background:#fff}
+.kq-eq i:nth-child(2){height:60%}.kq-eq i:nth-child(3){height:90%}.kq-eq i:nth-child(4){height:50%}
+.kq-audio.playing .kq-eq i,.kq-eq.big i{animation:kqEq 1s ease-in-out infinite alternate}.kq-eq i:nth-child(2){animation-delay:.15s!important}.kq-eq i:nth-child(3){animation-delay:.3s!important}.kq-eq i:nth-child(4){animation-delay:.45s!important}.kq-eq i:nth-child(5){animation-delay:.6s!important}
+@keyframes kqEq{from{height:20%}to{height:100%}}
+:root:root:root .quiz-media-item.kq-audio{display:flex;align-items:center;gap:14px;padding:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 30%,#150f26),#0b0816);color:#fff}
+.kq-ap-btn{flex:none;width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center}
+.kq-ap-mid{flex:1;min-width:0;display:grid;gap:8px}.kq-ap-seek{width:100%;accent-color:#fff}.kq-ap-time{font-size:.8rem;opacity:.8;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.kq-audio.playing .kq-eq i,.kq-eq.big i{animation:none}}
 </style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'violet');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','violet')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
@@ -1063,7 +1087,7 @@ html[data-fx] .dashboard-hero .hero-art{filter:drop-shadow(0 20px 40px rgba(0,0,
 
 html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] @keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
 @media(max-width:700px){</style>
-<script src="firebase-config.js"></script>
+<script>var KQ_BUILD='19g'</script><script src="firebase-config.js?v=19g"></script>
 <script>
 (function(){
 'use strict';
@@ -1181,14 +1205,13 @@ function resolveMediaAsset(asset){
 function mediaAssetHtml(asset){
  if(asset&&asset.missing)return'<div class="quiz-media-item img-fail">'+esc(L('Bu fayl boshqa qurilmada yuklangan va hozir mavjud emas. Yaratuvchi uni qayta yuklashi kerak.','Этот файл загружен на другом устройстве и недоступен. Автору нужно загрузить его заново.','This clue file was uploaded on another device and is not available. The creator needs to upload it again.'))+'</div>';if(!asset||!asset.src)return'';
  var src=esc(asset.src),yt=youtubeId(asset.src),sp=spotifyEmbedUrl(asset.src),type=String(asset.type||'').toLowerCase();
- if(yt)return'<div class="quiz-media-item media-embed"><iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&modestbranding=1&playsinline=1" title="YouTube clue" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="media-help">YouTube player · play and control the clue here</div></div>';
- if(sp)return'<div class="quiz-media-item media-embed spotify-embed"><iframe src="'+esc(sp)+'" title="Spotify music clue" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><div class="media-help">Spotify player · sign in to Spotify if requested</div></div>';
+ if(yt){var music=asset.cat===2;
+  return'<div class="quiz-media-item media-embed"><div class="kq-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(music?'&controls=0&disablekb=1&fs=0':'')+'" title="Clue" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'+
+  '<div class="kq-cover '+(music?'full':'top')+'" aria-hidden="true">'+(music?'<div class="kq-cover-in"><div class="kq-eq big"><i></i><i></i><i></i><i></i><i></i></div><b>'+esc(L('Tinglang','Слушайте','Listen'))+'</b><small>'+esc(L('Ijro / pauza uchun bosing','Нажмите: играть / пауза','Tap to play / pause'))+'</small></div>':'')+'</div></div></div>'}
+ if(sp)return'<div class="quiz-media-item media-embed spotify-embed"><div class="kq-frame sp"><iframe src="'+esc(sp)+'" title="Music clue" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>'+(asset.cat===2?'<div class="kq-cover sp" aria-hidden="true"></div>':'')+'</div></div>';
  if(type.indexOf('image/')===0||(!type&&/\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><img src="'+src+'" alt="Quiz clue"></div>';
- if(type.indexOf('video/')===0||(!type&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><video controls playsinline preload="metadata" src="'+src+'"></video></div>';
- if(type.indexOf('audio/')===0||(!type&&/\.(mp3|m4a|wav|ogg|aac|flac)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><audio controls preload="none" src="'+src+'"></audio></div>';
- // Unknown direct media URLs stay inside the question. Drive share links use the preview endpoint.
- var embedSrc=asset.src,drive=String(asset.src).match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/),driveOpen=String(asset.src).match(/drive\.google\.com\/(?:open|uc)\?.*?(?:id=)([A-Za-z0-9_-]+)/);
- if(drive||driveOpen)embedSrc='https://drive.google.com/file/d/'+(drive?drive[1]:driveOpen[1])+'/preview';
+ if(type.indexOf('video/')===0||(!type&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><video controls playsinline preload="metadata" controlsList="nodownload" disablePictureInPicture src="'+src+'"></video></div>';
+ if(type.indexOf('audio/')===0||(!type&&/\.(mp3|m4a|wav|ogg|aac|flac)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item kq-audio"><button type="button" class="kq-ap-btn" data-kqap="toggle" aria-label="Play">▶</button><div class="kq-ap-mid"><div class="kq-eq"><i></i><i></i><i></i><i></i><i></i></div><input type="range" class="kq-ap-seek" min="0" max="1000" value="0" data-kqap="seek" aria-label="Seek"><span class="kq-ap-time">0:00</span></div><audio preload="metadata" src="'+src+'"></audio></div>';
  return'<div class="quiz-media-item media-embed"><iframe src="'+esc(embedSrc)+'" title="Embedded quiz clue" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
 }
 
@@ -1691,7 +1714,7 @@ function playOneSecondClip(){
  function finished(){p.clipDone=true;if(status)status.textContent=S.lang==='uz'?'Lavha tugadi. Javobingizni kiriting.':S.lang==='ru'?'Фрагмент закончился. Введите ответ.':'Clip finished. Enter your answer.';if(btn)btn.textContent=S.lang==='uz'?'Lavha tugadi':S.lang==='ru'?'Фрагмент завершён':'Clip finished'}
  if(yt){
   // Create the iframe only after the player's click so browser autoplay policies permit playback.
-  host.innerHTML='<iframe id="one-second-youtube" src="https://www.youtube.com/embed/'+yt+'?autoplay=1&start=0&end=1&playsinline=1&enablejsapi=1&rel=0" title="One-second movie clip" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+  host.style.position='relative';host.innerHTML='<iframe id="one-second-youtube" src="https://www.youtube.com/embed/'+yt+'?autoplay=1&start=0&end=1&playsinline=1&enablejsapi=1&rel=0" title="Clip" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><div class="kq-cover top" aria-hidden="true"></div>';
   if(p.clipTimer)clearTimeout(p.clipTimer);
   var frame=$('#one-second-youtube');
   if(frame)frame.addEventListener('load',function(){p.clipTimer=setTimeout(finished,3000)},{once:true});
@@ -1713,8 +1736,8 @@ function playView(){
  }
  var it=p.items[p.i],answered=p.picked!==null,uz=S.lang==='uz',ru=S.lang==='ru';
  var media='';
- if(it.mediaItems&&it.mediaItems.length)media='<div class="quiz-media-grid">'+it.mediaItems.map(mediaAssetHtml).join('')+'</div>';
- if(it.media&&(it.cat===1||it.cat===2))media=mediaAssetHtml({src:it.media,type:mediaTypeFromUrl(it.media)});
+ if(it.mediaItems&&it.mediaItems.length)media='<div class="quiz-media-grid">'+it.mediaItems.map(function(a){return mediaAssetHtml(Object.assign({},a,{cat:it.cat}))}).join('')+'</div>';
+ if(it.media&&(it.cat===1||it.cat===2))media=mediaAssetHtml({src:it.media,type:mediaTypeFromUrl(it.media),cat:it.cat});
  if(it.media&&it.cat===6)media='<div class="one-second-alert" role="alert"><div class="one-second-alert-icon">⏱</div><div><b>'+(uz?'DIQQAT — 7-BOSQICH':ru?'ВНИМАНИЕ — 7-Й РАУНД':'ATTENTION — ROUND 7')+'</b><p>'+(uz?'Video lavha faqat 1 soniya davomida ijro etiladi. Diqqat bilan tomosha qiling!':ru?'Видео будет воспроизведено только одну секунду. Смотрите внимательно!':'The movie clip will play for only 1 second. Watch carefully!')+'</p></div></div><div id="one-second-player" class="one-second-player"></div><div class="row"><button class="btn primary" id="play-one-second" data-a="playclip"'+(p.clipPlayed?' disabled':'')+'>'+(p.clipPlayed?(uz?'Lavha tugadi':ru?'Фрагмент завершён':'Clip played'):(uz?'1 soniyalik lavhani ko‘rish':ru?'Показать 1 секунду':'Play 1-second clip'))+'</button><span class="muted" id="clip-status" aria-live="polite">'+(uz?'Tayyor bo‘ling — video atigi 1 soniya ko‘rsatiladi.':ru?'Будьте готовы — видео будет показано всего одну секунду.':'Get ready — the video is shown for just one second.')+'</span></div>';
  var feedback='';
  if(p.picked===true)feedback='<div class="attempt-note success" role="status">'+(uz?'✓ To‘g‘ri javob!':ru?'✓ Верно!':'✓ Correct!')+'</div>';
@@ -2436,7 +2459,25 @@ function kqSync(){
  kqPingStart();
 }
 var _rm=renderMain;renderMain=function(){_rm();try{kqSync()}catch(e){console.warn('kq16',e)}};
+/* v19g: media shown in its own proportions; sound clues never show a title or file name */
+(function(){
+ function fmt(x){x=Math.max(0,Math.floor(x||0));return Math.floor(x/60)+':'+('0'+x%60).slice(-2)}
+ function au(el){var w=el.closest('.kq-audio');return w&&w.querySelector('audio')}
+ function ui(a){var w=a.closest('.kq-audio');if(!w)return;var b=w.querySelector('.kq-ap-btn'),r=w.querySelector('.kq-ap-seek'),t=w.querySelector('.kq-ap-time');
+  b.textContent=a.paused?'▶':'⏸';w.classList.toggle('playing',!a.paused);if(a.duration&&!r.dataset.drag)r.value=Math.round(a.currentTime/a.duration*1000);t.textContent=fmt(a.currentTime)+(a.duration&&isFinite(a.duration)?' / '+fmt(a.duration):'')}
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-kqap="toggle"]');if(!b)return;var a=au(b);if(!a)return;
+  document.querySelectorAll('.kq-audio audio').forEach(function(o){if(o!==a&&!o.paused)o.pause()});
+  if(a.paused){var pr=a.play();if(pr&&pr.catch)pr.catch(function(){toast(L('Ovozni ijro etib bo‘lmadi','Не удалось воспроизвести звук','Could not play the sound'))})}else a.pause()});
+ ['play','pause','ended','timeupdate','loadedmetadata'].forEach(function(ev){document.addEventListener(ev,function(e){if(e.target&&e.target.tagName==='AUDIO')ui(e.target)},true)});
+ document.addEventListener('input',function(e){var r=e.target;if(!r.matches||!r.matches('[data-kqap="seek"]'))return;var a=au(r);if(a&&a.duration){r.dataset.drag='1';a.currentTime=r.value/1000*a.duration;clearTimeout(r._t);r._t=setTimeout(function(){delete r.dataset.drag},400)}},true);
+})();
 /* ===== v19: Akinator duel (two players, real time) ===== */
+/* v19f: a phone that still holds an old cached copy of the scripts must refresh before joining live rooms */
+function kqStale(){return !window.KQ||!KQ.qr||!KQ.qr.claim||window.KQ_CFG_BUILD!==window.KQ_BUILD}
+function kqUpdateNeeded(){
+ if(document.getElementById('kq-upd'))return true;var el=document.createElement('div');el.id='kq-upd';el.className='ak-invite';
+ el.innerHTML='<b>🔄 '+L('Yangilanish kerak','Нужно обновление','Update needed')+'</b> '+L('Sahifaning eski nusxasi ochiq. Yangilang, so‘ng qayta urinib ko‘ring.','Открыта старая копия страницы. Обновите и попробуйте снова.','This page is an old copy. Refresh, then try again.')+'<div class="row"><button class="btn primary sm" id="kq-upd-go">'+L('Yangilash','Обновить','Refresh now')+'</button></div>';
+ document.body.appendChild(el);document.getElementById('kq-upd-go').onclick=function(){try{caches&&caches.keys&&caches.keys().then(function(k){k.forEach(function(x){caches.delete(x)})})}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)};return true}
 var AKS={code:null,room:null,unsub:null,hb:null,draft:{},sig:'',inb:null,busy:false,tick:null};
 function akApi(){return window.KQ&&window.KQ.ak}
 function akUid(){return S.session&&S.session.uid}
@@ -2479,7 +2520,7 @@ function akDraw(force){
    (isHost?'<button class="btn primary" data-ak="start"'+(d.guest?'':' disabled')+dis+'>'+L('O‘yinni boshlash','Начать игру','Start the game')+'</button>':'<p class="muted">⏳ '+L('Xona egasi o‘yinni boshlashini kutamiz…','Ждём, пока хозяин начнёт игру…','Waiting for the host to start…')+'</p>')+
    (isHost&&!d.guest?'<h4>'+L('Do‘stlarni taklif qilish','Пригласить друзей','Invite friends')+'</h4><div class="friend-list">'+(fr||'<p class="muted">'+L('Do‘stlar ro‘yxati bo‘sh. Kodni yuboring.','Друзей пока нет. Отправьте код.','No friends yet. Share the code.')+'</p>')+'</div>':'')+'</div>';
  }else if(d.phase==='pick'){
-  body=chooser?'<div class="ak-card"><h3>🎭 '+L('Qahramonni yashirincha tanlang','Загадайте персонажа','Choose your secret character')+'</h3><p class="muted">'+L('Faqat siz ko‘rasiz. Raqibingiz savollar bilan topadi.','Видите только вы. Соперник будет угадывать вопросами.','Only you can see it. Your opponent will guess with questions.')+'</p><input type="text" id="ak-secret" maxlength="80" autocomplete="off" placeholder="'+L('Masalan: Jek Sparrou','Например: Джек Воробей','e.g. Jack Sparrow')+'"><button class="btn primary" data-ak="ready"'+dis+'>'+L('Tayyor','Готово','Ready')+'</button></div>':
+  body=chooser?'<div class="ak-card"><h3>🎭 '+L('Qahramonni yashirincha tanlang','Загадайте персонажа','Choose your secret character')+'</h3><p class="muted">'+L('Faqat siz ko‘rasiz. Raqibingiz savollar bilan topadi.','Видите только вы. Соперник будет угадывать вопросами.','Only you can see it. Your opponent will guess with questions.')+'</p><input type="text" id="ak-secret" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="80" autocomplete="off" placeholder="'+L('Masalan: Jek Sparrou','Например: Джек Воробей','e.g. Jack Sparrow')+'"><button class="btn primary" data-ak="ready"'+dis+'>'+L('Tayyor','Готово','Ready')+'</button></div>':
    '<div class="ak-card"><h3>🔎 '+L('Siz topasiz!','Вы угадываете!','You are guessing!')+'</h3><p class="muted">⏳ '+esc(opp)+' '+L('qahramon o‘ylamoqda…','загадывает персонажа…','is picking a character…')+'</p></div>';
  }else if(d.phase==='end'){
   var won=d.winner===u;
@@ -2491,7 +2532,7 @@ function akDraw(force){
  }else{   /* phase ask */
   var qn=d.log.filter(function(x){return x.k==='q'}).length;
   body=chooser?'<div class="ak-card"><p class="muted">⏳ '+esc(opp)+' '+L('savol o‘ylamoqda…','думает над вопросом…','is thinking of a question…')+'</p><p class="muted">'+L('Sizning qahramoningiz:','Ваш персонаж:','Your character:')+' <b id="ak-mine">…</b></p></div>':
-   '<div class="ak-card"><h3>'+L('Savol bering','Задайте вопрос','Ask a question')+' <small>('+qn+'/'+AKS_QMAX+')</small></h3><form data-akform="q"><input type="text" id="ak-q" maxlength="200" autocomplete="off" placeholder="'+L('U haqiqiy odammi?','Это реальный человек?','Is it a real person?')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Отправить','Ask')+'</button></form><form data-akform="g" class="ak-gform"><input type="text" id="ak-g" maxlength="80" autocomplete="off" placeholder="'+L('Taxmin: qahramon nomi','Догадка: имя персонажа','Final guess: a name')+'"><button class="btn"'+dis+'>🎯 '+L('Taxmin qilish','Угадать','Guess')+' ('+(AKS_WRONG-(d.wrong||0))+')</button></form></div>';
+   '<div class="ak-card"><h3>'+L('Savol bering','Задайте вопрос','Ask a question')+' <small>('+qn+'/'+AKS_QMAX+')</small></h3><form data-akform="q"><input type="text" id="ak-q" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="200" autocomplete="off" placeholder="'+L('U haqiqiy odammi?','Это реальный человек?','Is it a real person?')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Отправить','Ask')+'</button></form><form data-akform="g" class="ak-gform"><input type="text" id="ak-g" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="80" autocomplete="off" placeholder="'+L('Taxmin: qahramon nomi','Догадка: имя персонажа','Final guess: a name')+'"><button class="btn"'+dis+'>🎯 '+L('Taxmin qilish','Угадать','Guess')+' ('+(AKS_WRONG-(d.wrong||0))+')</button></form></div>';
  }
  root.innerHTML='<div class="ak-panel">'+head+warn+body+(d.status==='play'?akLog(d):'')+'</div>';
  root.querySelectorAll('input').forEach(function(i){if(AKS.draft[i.id]!=null)i.value=AKS.draft[i.id]});
@@ -2518,7 +2559,7 @@ document.addEventListener('submit',function(e){
 document.addEventListener('input',function(e){if(e.target.id&&e.target.id.indexOf('ak-')===0)AKS.draft[e.target.id]=e.target.value},true);
 /* entry card on the "Play with friends" page + invitation inbox */
 function akCard(){return '<section class="card pad stack ak-entry"><div><span class="eyebrow">AKINATOR · 2 '+L('o‘yinchi','игрока','players')+'</span><h2>🧞 '+L('Qahramonni toping','Угадай персонажа','Guess the character')+'</h2><p class="muted">'+L('Biri qahramonni yashiradi, ikkinchisi “Ha / Yo‘q / Balki” savollari bilan topadi. Turli telefonlarda real vaqtda.','Один загадывает персонажа, второй угадывает вопросами «Да / Нет / Может быть». В реальном времени на разных телефонах.','One player hides a character, the other guesses with Yes / No / Maybe questions. Real time, on separate phones.')+'</p></div>'+
- (S.session?'<div class="row"><button class="btn primary" data-akgo="create">'+L('Xona yaratish','Создать комнату','Create a room')+'</button></div><form class="row" data-akgo="join"><input type="text" id="ak-joincode" maxlength="8" autocomplete="off" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>':'<p class="muted">'+L('Davom etish uchun tizimga kiring.','Войдите, чтобы продолжить.','Log in to play online.')+'</p>')+'</section>'}
+ (S.session?'<div class="row"><button class="btn primary" data-akgo="create">'+L('Xona yaratish','Создать комнату','Create a room')+'</button></div><form class="row" data-akgo="join"><input type="text" id="ak-joincode" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>':'<p class="muted">'+L('Davom etish uchun tizimga kiring.','Войдите, чтобы продолжить.','Log in to play online.')+'</p>')+'</section>'}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-akgo="create"]');if(!b)return;var api=akApi();if(!api||!S.session)return;b.disabled=true;
  api.create(me()).then(function(c){akOpen(c)},akErr).then(function(){b.disabled=false})},true);
 document.addEventListener('submit',function(e){var f=e.target.closest&&e.target.closest('form[data-akgo="join"]');if(!f)return;e.preventDefault();var api=akApi(),c=f.querySelector('input').value.trim().toUpperCase();if(!api||!c)return;
@@ -2527,7 +2568,7 @@ function akInbox(d){
  var el=document.getElementById('ak-invite');if(d&&Date.now()-(d.t||0)>600000){akApi().clearInbox();d=null}if(!d||(AKS.code&&AKS.room&&AKS.room.status!=='closed')||(window.QRS&&QRS.code&&QRS.room&&QRS.room.status!=='closed')){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='ak-invite';el.className='ak-invite';document.body.appendChild(el)}
  el.innerHTML='<b>🧞 '+esc(d.from)+'</b> '+L('sizni Akinator o‘yiniga taklif qildi','приглашает вас в Акинатор','invited you to play Akinator')+'<div class="row"><button class="btn primary sm" id="ak-acc">'+L('Qo‘shilish','Принять','Join')+'</button><button class="btn sm" id="ak-dec">'+L('Rad etish','Отклонить','Decline')+'</button></div>';
- document.getElementById('ak-acc').onclick=function(){el.remove();akApi().clearInbox();(d.game==='quiz'?qrApi().join(d.code,me()).then(qrOpen,akErr):akApi().join(d.code,me()).then(akOpen,akErr))};
+ document.getElementById('ak-acc').onclick=function(){if(kqStale()){kqUpdateNeeded();return}el.remove();akApi().clearInbox();(d.game==='quiz'?qrApi().join(d.code,me()).then(qrOpen,akErr):akApi().join(d.code,me()).then(akOpen,akErr))};
  document.getElementById('ak-dec').onclick=function(){el.remove();akApi().clearInbox()};
 }
 function akBoot(){
@@ -2647,7 +2688,7 @@ function qrDraw(force){
    body=prog+'<div class="bar"><i id="qr-bar" style="width:100%;transition:none"></i></div>'+names+'<div class="ak-card qr-q"><div class="row between"><p class="ak-q">'+esc(it.q)+'</p><span class="badge">⏱ <span id="qr-sec">30</span></span></div><div id="qr-media" class="quiz-media-grid"></div>'+
     (locked?'<div class="attempt-note">'+L('3 ta urinish tugadi. Boshqalar topadimi?','Попытки закончились. Найдёт ли кто-то другой?','Your 3 tries are used. Will someone else find it?')+'</div>':
     (tr?'<div class="attempt-note">'+L('Noto‘g‘ri. Yana ','Неверно. Осталось попыток: ','Not quite. ')+(3-tr)+(S.lang==='en'?(3-tr===1?' try left.':' tries left.'):'')+'</div>':'')+
-    '<form data-qrform="1"><input type="text" id="qr-ans" autocomplete="off" placeholder="'+L('Javobingiz','Ваш ответ','Your answer')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Ответить','Answer')+'</button></form><p class="muted small-note">'+L('Tezroq bo‘ling — birinchi topgan ball oladi!','Спешите — очко получает первый!','Be quick — the first to find it takes the point!')+'</p>')+'</div>';
+    '<form data-qrform="1"><input type="text" id="qr-ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="'+L('Javobingiz','Ваш ответ','Your answer')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Ответить','Answer')+'</button></form><p class="muted small-note">'+L('Tezroq bo‘ling — birinchi topgan ball oladi!','Спешите — очко получает первый!','Be quick — the first to find it takes the point!')+'</p>')+'</div>';
   }else{
    var w=d.win,last=d.i+1>=n;
    body=prog+names+'<div class="ak-card qr-win'+(w?'':' none')+'">'+(w?'<div class="qr-confetti" aria-hidden="true">🎉✨🎊</div><h3>'+(w.u===u?L('Siz topdingiz!','Вы нашли ответ!','You found it!'):esc(w.n)+' '+L('topdi!','нашёл(а) ответ!','found the answer!'))+'</h3>':'<h3>⌛ '+L('Hech kim topa olmadi','Никто не нашёл ответ','Nobody found it this time')+'</h3>')+
@@ -2663,8 +2704,8 @@ function qrDraw(force){
 async function qrMedia(it,i){
  var key=QRS.code+i,host=document.getElementById('qr-media');if(!host||!it)return;
  try{var html='';
-  if(Array.isArray(it.mediaItems))for(var j=0;j<it.mediaItems.length;j++){var a=await resolveMediaAsset(it.mediaItems[j]);html+='<div class="quiz-media-item">'+mediaAssetHtml(a||{missing:true})+'</div>'}
-  if(it.media&&it.cat!==6)html+='<div class="quiz-media-item">'+mediaAssetHtml({src:it.media,type:mediaTypeFromUrl(it.media)})+'</div>';
+  if(Array.isArray(it.mediaItems))for(var j=0;j<it.mediaItems.length;j++){var a=await resolveMediaAsset(it.mediaItems[j]);html+=mediaAssetHtml(a?Object.assign({},a,{cat:it.cat}):{missing:true})}
+  if(it.media&&it.cat!==6)html+=mediaAssetHtml({src:it.media,type:mediaTypeFromUrl(it.media),cat:it.cat});
   var h=document.getElementById('qr-media');if(h&&QRS.room&&QRS.room.i===i)h.innerHTML=html}catch(e){console.warn('qr media',e)}
 }
 document.addEventListener('click',function(e){
@@ -2692,13 +2733,13 @@ function qrCard(){
   '<label>'+L('Viktorina to‘plami','Подборка','Collection')+'<select id="qr-col">'+cols.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>'}).join('')+'</select></label>'+
   '<label class="check-row"><input type="checkbox" id="qr-shuf"'+(S.shuffleQ?' checked':'')+'> '+L('Savollarni aralashtirish','Перемешать вопросы','Shuffle questions')+'</label>'+
   '<button class="btn primary" data-qrgo="create"'+(cols.length?'':' disabled')+'>'+L('Xona yaratish','Создать комнату','Create a room')+'</button>'+
-  '<form class="row" data-qrgo="join"><input type="text" id="qr-joincode" maxlength="8" autocomplete="off" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>'+
+  '<form class="row" data-qrgo="join"><input type="text" id="qr-joincode" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>'+
   '<p class="small-note muted">'+L('Yakka o‘ynash uchun “Viktorina” bo‘limiga o‘ting.','Чтобы играть в одиночку, откройте раздел «Викторина».','To play solo, open the Quiz section.')+'</p></section>';
 }
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-qrgo="create"]');if(!b||!qrApi())return;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-qrgo="create"]');if(!b)return;if(kqStale()){kqUpdateNeeded();return}
  var cid=($('#qr-col')||{}).value;if(!cid)return;b.disabled=true;
  qrApi().create(me(),cid,qrOrder(cid)).then(qrOpen,qrErr).then(function(){b.disabled=false})},true);
-document.addEventListener('submit',function(e){var f=e.target.closest&&e.target.closest('form[data-qrgo="join"]');if(!f)return;e.preventDefault();var c=f.querySelector('input').value.trim().toUpperCase();if(!c||!qrApi())return;
+document.addEventListener('submit',function(e){var f=e.target.closest&&e.target.closest('form[data-qrgo="join"]');if(!f)return;e.preventDefault();var c=f.querySelector('input').value.trim().toUpperCase();if(!c)return;if(kqStale()){kqUpdateNeeded();return}
  qrApi().join(c,me()).then(qrOpen,function(er){if(er&&er.code==='not-found'){akApi().join(c,me()).then(akOpen,akErr)}else qrErr(er)})},true);   /* one code box works for both game kinds */
 function qrBoot(){var last=null;try{last=localStorage.getItem('kq_qr_room')}catch(e){}if(last&&!QRS.code&&qrApi())qrApi().join(last,me()).then(qrOpen,function(){try{localStorage.removeItem('kq_qr_room')}catch(e){}})}
 var _rm4=renderMain;renderMain=function(){_rm4();try{
