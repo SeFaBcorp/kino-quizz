@@ -95,6 +95,7 @@ async function adminChats() {
 }
 // Where support messages from customers go: the Telegram group in SUPPORT_GROUP_ID, otherwise each admin's own chat.
 const SUPPORT_GROUP = String(E.SUPPORT_GROUP_ID || '').trim();
+const HUMAN_MIN = Math.max(1, Number(E.HUMAN_MODE_MIN) || 30);   // minutes the AI stays quiet after a team member answers
 async function supportChats() { return SUPPORT_GROUP ? [SUPPORT_GROUP] : adminChats(); }
 async function claimUsername(name, uid) {
   const ref = db.doc('usernames/' + name.toLowerCase());
@@ -477,7 +478,7 @@ app.post('/api/order-created', needUser, wrap(async (req, res) => {
   const o = s.data();
   await ref.update({ notified: true });
   const line = `🛍 <b>New order</b>\n${esc(o.name)} · ${esc(o.contact)}\n${esc(o.lines)}\nTotal: <b>$${Number(o.total).toFixed(2)}</b>`;
-  for (const c of await adminChats()) await say(c, line);
+  for (const c of await supportChats()) await say(c, line);
   const buyerChat = await chatOf(o.uid);
   const thanks = `✅ Thank you! Your KinoQuiz order was received.\n${o.lines}\nTotal: $${Number(o.total).toFixed(2)}`;
   if (buyerChat) await say(buyerChat, esc(thanks));
@@ -548,7 +549,7 @@ app.post('/api/place-order', needUser, wrap(async (req, res) => {
     const buyer = await auth.getUser(uid).catch(() => null), buyerChat = await chatOf(uid);
     if (buyerChat) { await db.doc('orders/' + id).update({ chatId: buyerChat }); await say(buyerChat, payInstructions(lang, order)); }
     const note = `🛍 <b>New order ${code}</b>\n${esc(name)} · ${esc(contact)}${buyer?.email ? '\n' + esc(buyer.email) : ''}\n${esc(order.lines)}\nTotal: <b>${esc(money(order))}</b>\n⏳ Waiting for payment` + (buyerChat ? '' : '\n(the customer has not connected Telegram yet, they will pay via the link on the site)');
-    for (const c of await adminChats()) await say(c, note);
+    for (const c of await supportChats()) await say(c, note);
     if (buyer?.email) await mail(buyer.email, `Your KinoQuiz order ${code}`, `Thank you! We received your order ${code}:\n${order.lines}\nTotal: ${money(order)}\n\n` + (payUrl ? `Pay and send the receipt in Telegram: ${payUrl}\n` : '') + `\n— KinoQuiz`);
   } catch (e) { console.error('order notify failed:', e.message); }
 }));
@@ -572,25 +573,27 @@ async function handleReceipt(m) {
   const cap = `🧾 <b>Payment receipt</b>\nOrder <b>${esc(o.code)}</b> · ${esc(o.name)} · ${esc(o.contact)}\n${esc(o.lines)}\nTotal: <b>${esc(money(o))}</b>`;
   const kb = { inline_keyboard: [[{ text: '✅ Confirm paid', callback_data: 'pay:ok:' + od.id }, { text: '❌ Reject', callback_data: 'pay:no:' + od.id }]] };
   let delivered = 0;
-  for (const c of await adminChats()) { const r = await tg('copyMessage', { chat_id: c, from_chat_id: chat, message_id: m.message_id, caption: cap, parse_mode: 'HTML', reply_markup: kb }).catch(() => null); if (r?.ok) delivered++; }
-  if (!delivered) console.error('receipt for order', o.code, 'reached NO owner: connect Telegram in Profile on an owner/admin account');
+  for (const c of await supportChats()) { const r = await tg('copyMessage', { chat_id: c, from_chat_id: chat, message_id: m.message_id, caption: cap, parse_mode: 'HTML', reply_markup: kb }).catch(() => null); if (r?.ok) delivered++; }
+  if (!delivered) console.error('receipt for order', o.code, 'reached NO one: set SUPPORT_GROUP_ID (and add the bot to the group) or connect Telegram in Profile on an owner/admin account');
   return say(chat, tx(ol, 'receiptGot'));
 }
 async function handleCallback(cb) {
   const chat = cb.message?.chat?.id, [ns, act, oid] = String(cb.data || '').split(':');
   const reply = (text, alert) => tg('answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: !!alert }).catch(() => {});
   if (ns !== 'pay' || !oid || !['ok', 'no'].includes(act)) return reply('?');
-  if (!(await adminChats()).includes(chat)) return reply('Not allowed', true);
+  const inGroup = SUPPORT_GROUP && String(chat) === SUPPORT_GROUP;
+  if (!inGroup && !(await adminChats()).includes(chat)) return reply('Not allowed', true);
+  const who = cb.from?.username ? '@' + cb.from.username : (cb.from?.first_name || 'team');
   const ref = db.doc('orders/' + oid), s = await ref.get();
   if (!s.exists) return reply('Order not found', true);
   const o = s.data();
   if (o.pay !== 'review') return reply('Already handled: ' + o.pay, true);
   const buyerChat = o.chatId || await chatOf(o.uid), ol = o.lang || 'en';
-  if (act === 'ok') { await ref.update({ pay: 'paid', status: 'Confirmed', paidAt: Date.now() }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payOk').replace('{code}', o.code))); }
-  else { await ref.update({ pay: 'rejected' }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payNo').replace('{code}', o.code))); }
+  if (act === 'ok') { await ref.update({ pay: 'paid', status: 'Confirmed', paidAt: Date.now(), decidedBy: who }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payOk').replace('{code}', o.code))); }
+  else { await ref.update({ pay: 'rejected', decidedBy: who }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payNo').replace('{code}', o.code))); }
   await reply(act === 'ok' ? 'Marked as paid ✅' : 'Rejected ❌');
   await tg('editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-  await say(chat, `${act === 'ok' ? '✅ Paid' : '❌ Rejected'}: order <b>${esc(o.code)}</b> · ${esc(o.name)}`);
+  await say(chat, `${act === 'ok' ? '✅ Paid' : '❌ Rejected'}: order <b>${esc(o.code)}</b> · ${esc(o.name)} — by ${esc(who)}`);
 }
 
 /* ---------- Telegram bot (webhook) ---------- */
@@ -707,11 +710,17 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
     const gtext = (m.text || '').trim();
     if (/^\/groupid(@\w+)?$/i.test(gtext)) return say(m.chat.id, `This group's ID: <code>${m.chat.id}</code>\nPut it in Render as <b>SUPPORT_GROUP_ID</b>.`);
     // A team member replies to a "Support request" message -> the answer is sent to that customer.
+    if (SUPPORT_GROUP && String(m.chat.id) === SUPPORT_GROUP && /^\/ai(@\w+)?$/i.test(gtext) && m.reply_to_message?.from?.is_bot) {   // reply "/ai" = give the customer back to the AI
+      const t0 = ((m.reply_to_message.text || '').match(/\(chat (-?\d+)\)/) || [])[1];
+      if (t0) { await db.doc('humanMode/' + t0).delete().catch(() => {}); tg('sendMessage', { chat_id: m.chat.id, text: '🤖 The AI answers this customer again', reply_to_message_id: m.message_id }).catch(() => {}); }
+      return;
+    }
     if (SUPPORT_GROUP && String(m.chat.id) === SUPPORT_GROUP && gtext && !gtext.startsWith('/') && m.reply_to_message?.from?.is_bot) {
       const target = ((m.reply_to_message.text || '').match(/\(chat (-?\d+)\)/) || [])[1];
       if (target) {
+        await db.doc('humanMode/' + target).set({ until: Date.now() + HUMAN_MIN * 60000, by: m.from?.username || '' }).catch(e => console.error('humanMode:', e.message));
         const sent = await tg('sendMessage', { chat_id: target, text: `💬 ${gtext}` }).catch(() => null);
-        tg('sendMessage', { chat_id: m.chat.id, text: sent && sent.ok ? '✅ Sent to the customer' : '⚠️ Could not send (the customer may have blocked the bot)', reply_to_message_id: m.message_id }).catch(() => {});
+        tg('sendMessage', { chat_id: m.chat.id, text: sent && sent.ok ? `✅ Sent. For ${HUMAN_MIN} min the customer's messages come to this group and the AI stays quiet (reply /ai to a message to hand back sooner)` : '⚠️ Could not send (the customer may have blocked the bot)', reply_to_message_id: m.message_id }).catch(() => {});
       }
     }
     return;
@@ -754,6 +763,10 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
     if (/^\d{6}$/.test(text) && !st) return say(chat, tx(lang, 'expired'));
     if (cmd) return say(chat, esc(tx(lang, 'welcome')));
     if (limited(chat)) return;
+    if (SUPPORT_GROUP) {
+      const hm = await db.doc('humanMode/' + chat).get().catch(() => null);
+      if (hm && hm.exists && hm.data().until > Date.now()) { await say(SUPPORT_GROUP, `💬 <b>Customer message</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`); return; }
+    }
     tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
     const answer = await ai(chat, text);
     if (!answer || answer.includes('[[HANDOFF]]')) {
