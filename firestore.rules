@@ -45,6 +45,14 @@ service cloud.firestore {
       match /priv/{u} { allow read, write: if signedIn() && request.auth.uid == u; }   // the secret character never reaches the opponent
     }
     match /chats/{pair}/msgs/{m} { allow read: if signedIn() && request.auth.uid in pair.split('_'); allow write: if false; }   // written by the server after it checks the friendship
+    // Live quiz rooms (up to 8 players): members can change the room; anyone signed in can take a free seat while it is in the lobby.
+    match /qrooms/{c} {
+      allow get: if signedIn();
+      allow list, delete: if false;
+      allow create: if signedIn() && request.resource.data.host == request.auth.uid;
+      allow update: if signedIn() && (request.auth.uid in resource.data.players
+                    || (resource.data.status == 'lobby' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])));
+    }
     match /inbox/{u} { allow read, delete: if signedIn() && request.auth.uid == u; }  // invitations are written by the server only
     match /settings/{d} { allow read: if true; allow write: if isAdmin(); }
   }

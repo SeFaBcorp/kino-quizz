@@ -1,5 +1,8 @@
 # KinoQuiz v19
 
+## Live quiz lobby (Play with friends)
+1-8 players on their own phones, same question at the same time, 25 s per question, points for speed (up to 1000) plus a streak bonus. The host's phone runs the clock. Collections can still be played solo from the Quiz page; Akinator is always exactly 2 players. Rooms: Firestore `qrooms/{CODE}`. One code box joins either kind of room.
+
 ## Akinator duel (Play with friends -> Akinator)
 Two players on two phones. One hides a character, the other asks questions and gets **Yes / No / Maybe** (25 questions, 3 wrong guesses). Roles swap on every rematch.
 - **Rooms** live in Firestore `rooms/{CODE}`; the secret is stored in `rooms/{CODE}/priv/{uid}` which only its owner can read, so the opponent cannot peek.

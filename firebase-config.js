@@ -87,6 +87,34 @@ window.addEventListener('load',function(){
  function rref(c){return db.doc('rooms/'+String(c).toUpperCase())}
  function fail(code){var e=new Error(code);e.code=code;throw e}
  function tx(c,fn){var r=rref(c);return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(d.host!==me()&&d.guest!==me())fail('not-member');var o=fn(d,t,r);return Promise.resolve(o).then(function(patch){if(patch)t.update(r,patch);return d})})})}
+ /* ---- live quiz rooms: 1-8 players, same questions at the same time, speed + streak points. Host drives the clock; every step is a guarded transaction. ---- */
+ var QR={max:8};
+ function qref(c){return db.doc('qrooms/'+String(c).toUpperCase())}
+ function qtx(c,fn){var r=qref(c);return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(!d.players||!d.players[me()])fail('not-member');var p=fn(d,t);if(p)t.update(r,p);return d})})}
+ API.qr={
+  create:function(name,cid,order){var code=Math.random().toString(36).slice(2,7).toUpperCase().replace(/[IO01]/g,'X'),pl={};pl[me()]={n:name,s:0,st:0,hb:Date.now()};
+   return qref(code).set({code:code,game:'quiz',host:me(),hostName:name,cid:cid,order:order,status:'lobby',players:pl,i:0,phase:'',ans:{},closedBy:''}).then(function(){return code})},
+  join:function(code,name){code=String(code||'').trim().toUpperCase();var r=qref(code);
+   return db.runTransaction(function(t){return t.get(r).then(function(s){if(!s.exists)fail('not-found');var d=s.data();if(d.players[me()])return;
+    if(d.status==='closed')fail('closed');if(d.status!=='lobby')fail('full');if(Object.keys(d.players).length>=QR.max)fail('full');
+    var o={};o['players.'+me()]={n:name,s:0,st:0,hb:Date.now()};t.update(r,o)})}).then(function(){return code})},
+  listen:function(code,cb,err){return qref(code).onSnapshot(function(s){cb(s.exists?s.data():null)},err||function(){})},
+  beat:function(code){var o={};o['players.'+me()+'.hb']=Date.now();return qref(code).update(o)},
+  start:function(code,order){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.status==='play')return null;
+   var o={status:'play',order:order||d.order,i:0,phase:'q',ans:{}};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0;o['players.'+u+'.st']=0});return o})},
+  answer:function(code,i,ok,ms){return qtx(code,function(d){if(d.phase!=='q'||d.i!==i||d.ans[me()])return null;   /* late, duplicate or double tap: ignored */
+   var me_=d.players[me()],st=me_.st||0,pts=ok?500+Math.round(500*Math.max(0,1-Math.max(0,ms)/25000))+Math.min(st,5)*50:0,o={};
+   o['ans.'+me()]={ok:!!ok,p:pts,ms:Math.max(0,Math.round(ms))};o['players.'+me()+'.s']=(me_.s||0)+pts;o['players.'+me()+'.st']=ok?st+1:0;return o})},
+  next:function(code,i,from){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.i!==i||d.phase!==from)return null;
+   if(from==='q')return {phase:'reveal'};
+   if(i+1>=d.order.length)return {status:'end',phase:'end'};
+   return {i:i+1,phase:'q',ans:{}}})},
+  again:function(code,order){return qtx(code,function(d){if(d.host!==me())fail('not-host');if(d.status!=='end')return null;var o={status:'lobby',phase:'',i:0,ans:{},order:order||d.order};Object.keys(d.players).forEach(function(u){o['players.'+u+'.s']=0;o['players.'+u+'.st']=0});return o})},
+  leave:function(code,name){return qtx(code,function(d){if(d.status==='closed')return null;
+   if(d.host===me())return {status:'closed',closedBy:name};var o={};o['players.'+me()]=firebase.firestore.FieldValue.delete();return o}).catch(function(){})},
+  invite:function(code,u){return call('/api/rooms/invite','POST',{code:code,username:u})}
+ };
+
  API.ak={
   create:function(name){
    var code=Math.random().toString(36).slice(2,7).toUpperCase().replace(/[IO01]/g,'X');
