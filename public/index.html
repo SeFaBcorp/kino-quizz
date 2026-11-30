@@ -21,6 +21,22 @@
 .ak-invite{position:fixed;z-index:90;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:min(92vw,420px);background:var(--bg);border:1px solid var(--accent);border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .ak-open{overflow:hidden}.ak-entry .row{flex-wrap:wrap;gap:8px}.ak-entry form input{flex:1 1 140px;min-width:0}
 @media(max-width:480px){.ak-code{font-size:1.9rem}.ak-ans .btn{padding:14px 2px}}
+
+/* v19b: search box + Akinator inputs match the theme */
+.kq-search{display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.kq-search input{flex:1;min-width:0;border:0!important;background:transparent!important;padding:12px 0!important;outline:0;box-shadow:none!important}
+.kq-search:focus-within{border-color:var(--accent)}
+.ak-root input[type=text],.ak-entry input[type=text]{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;width:100%;font-weight:400}
+.ak-root input[type=text]:focus,.ak-entry input[type=text]:focus{outline:0;border-color:var(--accent)}
+.ak-entry .btn.primary{padding:12px 22px}.ak-entry form.row{display:flex;gap:8px}
+.kq-myid{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.kq-myid b{font-size:1.1rem;letter-spacing:.12em;font-variant-numeric:tabular-nums}.kq-req{background:rgba(120,120,120,.08);border-radius:12px;padding:10px;margin:6px 0;flex-wrap:wrap}
+
+.fr-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px}.fr-chat{display:flex;flex-direction:column;min-height:420px}#fr-chat{display:flex;flex-direction:column;flex:1;min-height:0}
+.fr-chat-head{padding-bottom:10px;border-bottom:1px solid var(--line)}.fr-msgs{flex:1;overflow:auto;max-height:52vh;min-height:260px;display:flex;flex-direction:column;gap:8px;padding:12px 0}
+.fr-msg{align-self:flex-start;max-width:80%;background:rgba(120,120,120,.16);padding:9px 12px;border-radius:14px 14px 14px 4px;display:grid;gap:2px;overflow-wrap:anywhere}.fr-msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px}.fr-msg small{opacity:.65;font-size:.7rem;justify-self:end}
+.fr-form{display:flex;gap:8px}.fr-form input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit}
+.friend-row.sel{background:rgba(120,120,120,.12);border-radius:12px}
+@media(max-width:850px){.fr-grid{grid-template-columns:1fr}.fr-msgs{max-height:46vh}}
 </style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'violet');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','violet')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
@@ -1155,7 +1171,7 @@ function mediaAssetHtml(asset){
 
 /* ---------- translations ---------- */
 var I18N={
-en:{tagline:`Movie quizzes and cinema news`,nav_dashboard:`Dashboard`,nav_news:`News`,nav_quiz:`Quiz`,nav_create:`Quiz studio`,nav_lobby:`Play with friends`,nav_store:`Store`,nav_profile:`Profile`,nav_support:`Support`,
+en:{tagline:`Movie quizzes and cinema news`,nav_dashboard:`Dashboard`,nav_news:`News`,nav_quiz:`Quiz`,nav_create:`Quiz studio`,nav_lobby:`Play with friends`,nav_friends:`Friends`,nav_store:`Store`,nav_profile:`Profile`,nav_support:`Support`,
 search_ph:`Search news and quizzes`,login:`Log in`,logout:`Log out`,signin:`Sign in`,signup:`Create account`,username:`Username`,password:`Password`,
 login_err:`Wrong email or password.`,exists:`This username is already taken.`,email_exists:`An account with this email already exists. Sign in instead.`,fill:`Fill in every field.`,
 hello:`Welcome back`,hello_guest:`Welcome to KinoQuiz`,dash_sub:`Today in cinema, and a quiz waiting for you.`,stat_news:`News items`,stat_quiz:`Collections`,stat_q:`Questions`,stat_best:`Best score`,
@@ -1171,7 +1187,7 @@ support_title:`Support`,support_sub:`Write to us in Telegram.`,open_bot:`Open Te
 search_results:`Search results`,no_results:`Nothing found.`,saved:`Saved.`,added:`Added.`,sent:`Sent to the admins.`,scene:`Scene`,take:`News`,rt:`Right`,wr:`Wrong`,admin_note:`You are signed in as an admin. Review what visitors suggest.`,
 c_warmup:`Warm-up`,c_pictures:`Picture round`,c_music_round:`Movie music`,c_actor_round:`Actor challenge`,c_characters:`Character challenge`,c_quotes_round:`Quote challenge`,c_one_second:`One-second challenge`,c_actors:`Actors`,c_directors:`Directors`,c_quotes:`Quotes`,c_music:`Soundtracks`,c_oscars:`Oscars`,c_franchises:`Franchises`,c_cult:`Cult classics`,
 nc_premieres:`Premieres`,nc_actors:`Actors`,nc_awards:`Awards`,nc_casting:`Casting`,nc_festivals:`Festivals`,nc_marvel:`Marvel`,nc_dc:`DC`,nc_football:`Football`,nc_f1:`Formula 1`},
-uz:{tagline:`Kino viktorinalari va kino yangiliklari`,nav_dashboard:`Boshqaruv paneli`,nav_news:`Yangiliklar`,nav_quiz:`Viktorina`,nav_create:`Viktorina studiyasi`,nav_lobby:`Do‘stlar bilan o‘ynash`,nav_store:`Do‘kon`,nav_profile:`Profil`,nav_support:`Yordam`,
+uz:{tagline:`Kino viktorinalari va kino yangiliklari`,nav_dashboard:`Boshqaruv paneli`,nav_news:`Yangiliklar`,nav_quiz:`Viktorina`,nav_create:`Viktorina studiyasi`,nav_lobby:`Do‘stlar bilan o‘ynash`,nav_friends:`Do‘stlar`,nav_store:`Do‘kon`,nav_profile:`Profil`,nav_support:`Yordam`,
 search_ph:`Yangilik va viktorinalarni qidirish`,login:`Kirish`,logout:`Chiqish`,signin:`Kirish`,signup:`Hisob yaratish`,username:`Login`,password:`Parol`,
 login_err:`Email yoki parol noto'g'ri.`,exists:`Bu login band.`,email_exists:`Bu email bilan hisob allaqachon mavjud. Kirish bo'limidan foydalaning.`,fill:`Barcha maydonlarni to'ldiring.`,
 hello:`Xush kelibsiz`,hello_guest:`KinoQuizga xush kelibsiz`,dash_sub:`Bugungi kino voqealari va sizni kutayotgan viktorina.`,stat_news:`Yangiliklar`,stat_quiz:`To'plamlar`,stat_q:`Savollar`,stat_best:`Eng yaxshi natija`,
@@ -1187,7 +1203,7 @@ support_title:`Yordam`,support_sub:`Telegramda bizga yozing.`,open_bot:`Telegram
 search_results:`Qidiruv natijalari`,no_results:`Hech narsa topilmadi.`,saved:`Saqlandi.`,added:`Qo'shildi.`,sent:`Adminlarga yuborildi.`,scene:`Sahna`,take:`Yangilik`,rt:`To'g'ri`,wr:`Xato`,admin_note:`Siz admin sifatida kirgansiz. Tashrifchilar takliflarini ko'rib chiqing.`,
 c_warmup:`Qizish bosqichi`,c_pictures:`Rasmli bosqich`,c_music_round:`Kino musiqasi`,c_actor_round:`Aktyorlar bo‘yicha`,c_characters:`Qahramonni toping`,c_quotes_round:`Iqtibosni toping`,c_one_second:`Bir soniyalik kino`,c_actors:`Aktyorlar`,c_directors:`Rejissyorlar`,c_quotes:`Iqtiboslar`,c_music:`Saundtreklar`,c_oscars:`Oskar`,c_franchises:`Franshizalar`,c_cult:`Kult filmlar`,
 nc_premieres:`Premyeralar`,nc_actors:`Aktyorlar`,nc_awards:`Mukofotlar`,nc_casting:`Kasting`,nc_festivals:`Festivallar`,nc_marvel:`Marvel`,nc_dc:`DC`,nc_football:`Futbol`,nc_f1:`Formula 1`},
-ru:{tagline:`Киновикторины и новости кино`,nav_dashboard:`Панель`,nav_news:`Новости`,nav_quiz:`Викторина`,nav_create:`Студия викторин`,nav_profile:`Профиль`,nav_support:`Поддержка`,
+ru:{tagline:`Киновикторины и новости кино`,nav_dashboard:`Панель`,nav_news:`Новости`,nav_quiz:`Викторина`,nav_create:`Студия викторин`,nav_friends:`Друзья`,nav_profile:`Профиль`,nav_support:`Поддержка`,
 search_ph:`Поиск по новостям и викторинам`,login:`Войти`,logout:`Выйти`,signin:`Войти`,signup:`Создать аккаунт`,username:`Логин`,password:`Пароль`,
 login_err:`Неверный email или пароль.`,exists:`Этот логин занят.`,email_exists:`Аккаунт с таким email уже существует. Войдите.`,fill:`Заполните все поля.`,
 hello:`С возвращением`,hello_guest:`Добро пожаловать в KinoQuiz`,dash_sub:`Что сегодня в кино и викторина, которая вас ждёт.`,stat_news:`Новости`,stat_quiz:`Подборки`,stat_q:`Вопросы`,stat_best:`Лучший результат`,
@@ -1246,7 +1262,7 @@ if(!S.lobbyPlayers.length){S.lobbyPlayers=[S.session?S.session.name:(ld('playerN
 try{if(localStorage.getItem('kq_admin_content_reset_v3')!=='done'){S.cols=[];S.qs=[];S.ranks=[];sv('cols',[]);sv('qs',[]);sv('ranks',[]);localStorage.setItem('kq_admin_content_reset_v3','done')}}catch(e){S.cols=[];S.qs=[];S.ranks=[]}
 // Remove demo news placeholders; only real admin-published items remain.
 S.news=S.news.filter(function(n){return n&&!n.sample});sv('news',S.news);
-var VIEWS_LIST=['dashboard','news','quiz','create','lobby','store','profile','support'];
+var VIEWS_LIST=['dashboard','news','quiz','create','lobby','friends','store','profile','support'];
 var SUPPORT_USER='KinoQuizofficial_bot';
 function t(k){var d=I18N[S.lang];return d&&d[k]!=null?d[k]:(I18N.en[k]!=null?I18N.en[k]:k)}
 function L(uz,ru,en){return S.lang==='uz'?uz:S.lang==='ru'?ru:en}
@@ -1442,10 +1458,10 @@ var IC={
  menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
  close:'<path d="M6 6l12 12M18 6L6 18"/>'
 };
-function icon(n,s){return '<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>'}
+function icon(n,s){n=n==='friends'?'lobby':n;return '<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>'}
 
 /* ---------- chrome ---------- */
-function navShort(v){var labels={uz:{dashboard:'Panel',news:'Yangilik',quiz:'Quiz',create:'Yaratish',lobby:'Do‘stlar',store:'Do‘kon',profile:'Profil',support:'Yordam'},en:{dashboard:'Home',news:'News',quiz:'Quiz',create:'Create',lobby:'Lobby',store:'Store',profile:'Profile',support:'Help'},ru:{dashboard:'Домой',news:'Новости',quiz:'Игра',create:'Создать',lobby:'Друзья',store:'Магазин',profile:'Профиль',support:'Помощь'}};return (labels[S.lang]||labels.en)[v]||t('nav_'+v)}
+function navShort(v){var labels={uz:{dashboard:'Panel',news:'Yangilik',quiz:'Quiz',create:'Yaratish',lobby:'Lobbi',friends:'Do‘stlar',store:'Do‘kon',profile:'Profil',support:'Yordam'},en:{dashboard:'Home',news:'News',quiz:'Quiz',create:'Create',lobby:'Lobby',friends:'Friends',store:'Store',profile:'Profile',support:'Help'},ru:{dashboard:'Домой',news:'Новости',quiz:'Игра',create:'Создать',lobby:'Лобби',friends:'Друзья',store:'Магазин',profile:'Профиль',support:'Помощь'}};return (labels[S.lang]||labels.en)[v]||t('nav_'+v)}
 function renderRail(){
  var navViews=['profile'].concat(VIEWS_LIST.filter(function(v){if(v==='profile')return false;if(v==='create')return isAdmin();return true}));
  $('#rail').innerHTML='<div class="rail-top"><span>KinoQuiz</span><button class="rail-close" data-a="menuclose" aria-label="'+esc(L('Menyuni yopish','Закрыть меню','Close menu'))+'">'+icon('close',20)+'</button></div>'+railProfile()+
@@ -1583,7 +1599,7 @@ var VIEWS={
   return '<div class="stack lobby-page"><div class="head"><span class="eyebrow">KINOQUIZ PARTY MODE</span><h1>'+(uz?'Do‘stlar bilan o‘ynang':ru?'Играйте с друзьями':'Play together')+'</h1><p class="muted">'+(uz?'Do‘stlaringizni qo‘shing, to‘plamni tanlang va navbatma-navbat javob bering.':ru?'Добавьте друзей, выберите подборку и отвечайте по очереди.':'Add friends, choose a collection and take turns answering each question.')+'</p></div>'+
   '<div class="lobby-grid"><section class="card pad stack"><div><span class="eyebrow">01 · '+(uz?'DO‘STLAR':ru?'ДРУЗЬЯ':'FRIENDS')+'</span><h2>'+(uz?'Do‘stlar ro‘yxati':ru?'Список друзей':'Your friends')+'</h2></div><form class="row" data-form="friend"><input type="text" name="friend" placeholder="'+(uz?'Do‘st ismini kiriting':ru?'Введите имя друга':'Enter a friend name')+'" required><button class="btn primary" type="submit">＋ '+(uz?'Qo‘shish':ru?'Добавить':'Add')+'</button></form><div class="friend-list">'+friendRows+'</div></section>'+
   '<section class="card pad stack"><div><span class="eyebrow">02 · '+(uz?'O‘YIN XONASI':ru?'ИГРОВАЯ КОМНАТА':'GAME ROOM')+'</span><h2>'+(uz?'O‘yinchilar':ru?'Игроки':'Players in this room')+'</h2></div><div class="player-pills">'+playerRows+'</div><label>'+(uz?'O‘yinchi nomini saqlash':ru?'Ваше имя игрока':'Your player name')+'<input id="player-name" type="text" value="'+esc(defaultName)+'" placeholder="'+(uz?'Ismingiz':ru?'Ваше имя':'Your name')+'"></label><label>'+(uz?'Viktorina to‘plami':ru?'Подборка викторин':'Quiz collection')+'<select id="lobby-collection">'+opts+'</select></label><button class="btn primary" data-a="startlobby" '+(collections.length&&players.length>1?'':'disabled')+'>'+(uz?'Xonani yaratish va boshlash':ru?'Создать комнату и начать':'Create room & start')+' ↗</button>'+
-  '<p class="small-note muted">'+(uz?'Hozircha bu qurilmada navbat bilan o‘ynash rejimi. Turli telefonlarda onlayn sinxronlash uchun umumiy backend ulanishi kerak.':ru?'Пока это режим игры по очереди на одном устройстве. Для синхронизации между телефонами нужен общий сервер.':'This version supports pass-and-play on one device. Cross-device live rooms need a shared real-time backend.')+'</p></section></div></div>';
+  '<p class="small-note muted">'+(uz?'Bu bo‘lim bitta qurilmada navbat bilan o‘ynash uchun. Turli telefonlarda onlayn o‘ynash uchun pastdagi Akinator kartasidan foydalaning.':ru?'Этот раздел — игра по очереди на одном устройстве. Для игры онлайн на разных телефонах используйте карточку Акинатор ниже.':'This section is pass-and-play on one device. To play online on separate phones, use the Akinator card below.')+'</p></section></div></div>';
  },
  store:function(){
   var uz=S.lang==='uz',ru=S.lang==='ru';
@@ -2440,7 +2456,7 @@ function akDraw(force){
    (isHost?'<button class="btn primary" data-ak="start"'+(d.guest?'':' disabled')+dis+'>'+L('O‘yinni boshlash','Начать игру','Start the game')+'</button>':'<p class="muted">⏳ '+L('Xona egasi o‘yinni boshlashini kutamiz…','Ждём, пока хозяин начнёт игру…','Waiting for the host to start…')+'</p>')+
    (isHost&&!d.guest?'<h4>'+L('Do‘stlarni taklif qilish','Пригласить друзей','Invite friends')+'</h4><div class="friend-list">'+(fr||'<p class="muted">'+L('Do‘stlar ro‘yxati bo‘sh. Kodni yuboring.','Друзей пока нет. Отправьте код.','No friends yet. Share the code.')+'</p>')+'</div>':'')+'</div>';
  }else if(d.phase==='pick'){
-  body=chooser?'<div class="ak-card"><h3>🎭 '+L('Qahramonni yashirincha tanlang','Загадайте персонажа','Choose your secret character')+'</h3><p class="muted">'+L('Faqat siz ko‘rasiz. Raqibingiz savollar bilan topadi.','Видите только вы. Соперник будет угадывать вопросами.','Only you can see it. Your opponent will guess with questions.')+'</p><input id="ak-secret" maxlength="80" autocomplete="off" placeholder="'+L('Masalan: Jek Sparrou','Например: Джек Воробей','e.g. Jack Sparrow')+'"><button class="btn primary" data-ak="ready"'+dis+'>'+L('Tayyor','Готово','Ready')+'</button></div>':
+  body=chooser?'<div class="ak-card"><h3>🎭 '+L('Qahramonni yashirincha tanlang','Загадайте персонажа','Choose your secret character')+'</h3><p class="muted">'+L('Faqat siz ko‘rasiz. Raqibingiz savollar bilan topadi.','Видите только вы. Соперник будет угадывать вопросами.','Only you can see it. Your opponent will guess with questions.')+'</p><input type="text" id="ak-secret" maxlength="80" autocomplete="off" placeholder="'+L('Masalan: Jek Sparrou','Например: Джек Воробей','e.g. Jack Sparrow')+'"><button class="btn primary" data-ak="ready"'+dis+'>'+L('Tayyor','Готово','Ready')+'</button></div>':
    '<div class="ak-card"><h3>🔎 '+L('Siz topasiz!','Вы угадываете!','You are guessing!')+'</h3><p class="muted">⏳ '+esc(opp)+' '+L('qahramon o‘ylamoqda…','загадывает персонажа…','is picking a character…')+'</p></div>';
  }else if(d.phase==='end'){
   var won=d.winner===u;
@@ -2452,7 +2468,7 @@ function akDraw(force){
  }else{   /* phase ask */
   var qn=d.log.filter(function(x){return x.k==='q'}).length;
   body=chooser?'<div class="ak-card"><p class="muted">⏳ '+esc(opp)+' '+L('savol o‘ylamoqda…','думает над вопросом…','is thinking of a question…')+'</p><p class="muted">'+L('Sizning qahramoningiz:','Ваш персонаж:','Your character:')+' <b id="ak-mine">…</b></p></div>':
-   '<div class="ak-card"><h3>'+L('Savol bering','Задайте вопрос','Ask a question')+' <small>('+qn+'/'+AKS_QMAX+')</small></h3><form data-akform="q"><input id="ak-q" maxlength="200" autocomplete="off" placeholder="'+L('U haqiqiy odammi?','Это реальный человек?','Is it a real person?')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Отправить','Ask')+'</button></form><form data-akform="g" class="ak-gform"><input id="ak-g" maxlength="80" autocomplete="off" placeholder="'+L('Taxmin: qahramon nomi','Догадка: имя персонажа','Final guess: a name')+'"><button class="btn"'+dis+'>🎯 '+L('Taxmin qilish','Угадать','Guess')+' ('+(AKS_WRONG-(d.wrong||0))+')</button></form></div>';
+   '<div class="ak-card"><h3>'+L('Savol bering','Задайте вопрос','Ask a question')+' <small>('+qn+'/'+AKS_QMAX+')</small></h3><form data-akform="q"><input type="text" id="ak-q" maxlength="200" autocomplete="off" placeholder="'+L('U haqiqiy odammi?','Это реальный человек?','Is it a real person?')+'"><button class="btn primary"'+dis+'>'+L('Yuborish','Отправить','Ask')+'</button></form><form data-akform="g" class="ak-gform"><input type="text" id="ak-g" maxlength="80" autocomplete="off" placeholder="'+L('Taxmin: qahramon nomi','Догадка: имя персонажа','Final guess: a name')+'"><button class="btn"'+dis+'>🎯 '+L('Taxmin qilish','Угадать','Guess')+' ('+(AKS_WRONG-(d.wrong||0))+')</button></form></div>';
  }
  root.innerHTML='<div class="ak-panel">'+head+warn+body+(d.status==='play'?akLog(d):'')+'</div>';
  root.querySelectorAll('input').forEach(function(i){if(AKS.draft[i.id]!=null)i.value=AKS.draft[i.id]});
@@ -2479,13 +2495,13 @@ document.addEventListener('submit',function(e){
 document.addEventListener('input',function(e){if(e.target.id&&e.target.id.indexOf('ak-')===0)AKS.draft[e.target.id]=e.target.value},true);
 /* entry card on the "Play with friends" page + invitation inbox */
 function akCard(){return '<section class="card pad stack ak-entry"><div><span class="eyebrow">AKINATOR · 2 '+L('o‘yinchi','игрока','players')+'</span><h2>🧞 '+L('Qahramonni toping','Угадай персонажа','Guess the character')+'</h2><p class="muted">'+L('Biri qahramonni yashiradi, ikkinchisi “Ha / Yo‘q / Balki” savollari bilan topadi. Turli telefonlarda real vaqtda.','Один загадывает персонажа, второй угадывает вопросами «Да / Нет / Может быть». В реальном времени на разных телефонах.','One player hides a character, the other guesses with Yes / No / Maybe questions. Real time, on separate phones.')+'</p></div>'+
- (S.session?'<div class="row"><button class="btn primary" data-akgo="create">'+L('Xona yaratish','Создать комнату','Create a room')+'</button></div><form class="row" data-akgo="join"><input id="ak-joincode" maxlength="8" autocomplete="off" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>':'<p class="muted">'+L('Davom etish uchun tizimga kiring.','Войдите, чтобы продолжить.','Log in to play online.')+'</p>')+'</section>'}
+ (S.session?'<div class="row"><button class="btn primary" data-akgo="create">'+L('Xona yaratish','Создать комнату','Create a room')+'</button></div><form class="row" data-akgo="join"><input type="text" id="ak-joincode" maxlength="8" autocomplete="off" placeholder="'+L('Xona kodi','Код комнаты','Room code')+'" style="text-transform:uppercase"><button class="btn">'+L('Qo‘shilish','Войти','Join')+'</button></form>':'<p class="muted">'+L('Davom etish uchun tizimga kiring.','Войдите, чтобы продолжить.','Log in to play online.')+'</p>')+'</section>'}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-akgo="create"]');if(!b)return;var api=akApi();if(!api||!S.session)return;b.disabled=true;
  api.create(me()).then(function(c){akOpen(c)},akErr).then(function(){b.disabled=false})},true);
 document.addEventListener('submit',function(e){var f=e.target.closest&&e.target.closest('form[data-akgo="join"]');if(!f)return;e.preventDefault();var api=akApi(),c=f.querySelector('input').value.trim().toUpperCase();if(!api||!c)return;
  api.join(c,me()).then(function(code){akOpen(code)},akErr)},true);
 function akInbox(d){
- var el=document.getElementById('ak-invite');if(!d||(AKS.code&&AKS.room&&AKS.room.status!=='closed')){if(el)el.remove();return}
+ var el=document.getElementById('ak-invite');if(d&&Date.now()-(d.t||0)>600000){akApi().clearInbox();d=null}if(!d||(AKS.code&&AKS.room&&AKS.room.status!=='closed')){if(el)el.remove();return}
  if(!el){el=document.createElement('div');el.id='ak-invite';el.className='ak-invite';document.body.appendChild(el)}
  el.innerHTML='<b>🧞 '+esc(d.from)+'</b> '+L('sizni Akinator o‘yiniga taklif qildi','приглашает вас в Акинатор','invited you to play Akinator')+'<div class="row"><button class="btn primary sm" id="ak-acc">'+L('Qo‘shilish','Принять','Join')+'</button><button class="btn sm" id="ak-dec">'+L('Rad etish','Отклонить','Decline')+'</button></div>';
  document.getElementById('ak-acc').onclick=function(){el.remove();akApi().clearInbox();akApi().join(d.code,me()).then(akOpen,akErr)};
@@ -2502,6 +2518,50 @@ var _rm2=renderMain;renderMain=function(){_rm2();try{
  if(S.session)akBoot();else if(AKS.inb)akStop();
  var m=$('#main');if(S.view==='lobby'&&m&&!m.querySelector('.ak-entry')){var g=m.querySelector('.lobby-grid');if(g)g.insertAdjacentHTML('afterend',akCard())}
 }catch(e){console.warn('akinator',e)}};
+/* ===== v19c: Friends page (list, remove, private chat) ===== */
+var FRS={cards:[],sel:null,unsub:null,msgs:[],draft:''};
+VIEWS.friends=function(){
+ if(!S.session)return '<div class="stack"><div class="head"><h1>'+L('Do‘stlar','Друзья','Friends')+'</h1></div><section class="card pad stack"><p class="muted">'+L('Do‘stlar va xabarlar uchun tizimga kiring.','Войдите, чтобы видеть друзей и сообщения.','Log in to see your friends and messages.')+'</p><button class="btn primary" data-a="openlogin">'+esc(t('login'))+'</button></section></div>';
+ return '<div class="stack fr-page"><div class="head"><span class="eyebrow">KINOQUIZ</span><h1>'+L('Do‘stlar va xabarlar','Друзья и сообщения','Friends & messages')+'</h1><p class="muted">'+L('Faqat o‘zaro qabul qilingan do‘stlar yozisha oladi.','Писать могут только друзья, принявшие запрос.','Only approved friends can message each other.')+'</p></div><div class="fr-grid"><section class="card pad stack"><div class="kq-myid">'+L('Sizning ID raqamingiz','Ваш ID','Your player ID')+': <b>'+esc(S.pid||'…')+'</b></div><div id="fr-req"></div><h2>'+L('Do‘stlarim','Мои друзья','My friends')+'</h2><div id="fr-list" class="friend-list"></div><button class="btn sm" data-a="go" data-v="lobby">＋ '+L('Do‘st qo‘shish / qidirish','Найти и добавить друзей','Find & add friends')+'</button></section><section class="card pad fr-chat"><div id="fr-chat"></div></section></div></div>';
+};
+function frList(){
+ var el=document.getElementById('fr-list');if(!el)return;
+ el.innerHTML=FRS.cards.length?FRS.cards.map(function(x){return '<div class="friend-row'+(FRS.sel&&FRS.sel.u===x.u?' sel':'')+'"><span class="friend-avatar">'+esc(x.u.slice(0,1).toUpperCase())+'</span><b>'+esc(x.u)+'</b><i class="kq-dot'+(x.on?' on':'')+'"></i><span class="spacer"></span><button class="btn primary sm" data-frmsg="'+esc(x.u)+'">💬</button><button class="btn sm danger" data-frrm="'+esc(x.u)+'" aria-label="'+L('O‘chirish','Удалить','Remove')+'">✕</button></div>'}).join(''):'<p class="muted">'+L('Hozircha do‘stlar yo‘q.','Друзей пока нет.','No friends yet.')+'</p>';
+ var rq=document.getElementById('fr-req');if(rq)rq.innerHTML=kqReqHtml();
+}
+function frChatDraw(keep){
+ var el=document.getElementById('fr-chat');if(!el)return;
+ if(!FRS.sel){el.innerHTML='<p class="muted" style="padding:20px;text-align:center">💬 '+L('Xabar yozish uchun do‘stni tanlang.','Выберите друга, чтобы написать.','Pick a friend to start chatting.')+'</p>';return}
+ if(!keep||!document.getElementById('fr-msgs')){
+  el.innerHTML='<div class="fr-chat-head"><b>'+esc(FRS.sel.u)+'</b></div><div id="fr-msgs" class="fr-msgs"></div><form id="fr-form" class="fr-form"><input type="text" id="fr-text" maxlength="500" autocomplete="off" placeholder="'+L('Xabar yozing…','Напишите сообщение…','Write a message…')+'" value="'+esc(FRS.draft)+'"><button class="btn primary">'+L('Yuborish','Отправить','Send')+'</button></form>';
+ }
+ var box=document.getElementById('fr-msgs');if(!box)return;var near=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ box.innerHTML=FRS.msgs.length?FRS.msgs.map(function(m){var mine=m.u===me();return '<div class="fr-msg'+(mine?' me':'')+'"><span>'+esc(m.text)+'</span><small>'+new Date(m.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</small></div>'}).join(''):'<p class="muted" style="text-align:center">'+L('Hali xabar yo‘q. Salom ayting 👋','Сообщений нет. Поздоровайтесь 👋','No messages yet. Say hi 👋')+'</p>';
+ if(near||!keep)box.scrollTop=box.scrollHeight;
+}
+function frOpen(u){
+ var c=FRS.cards.filter(function(x){return x.u===u})[0];if(!c||!kq())return;
+ if(FRS.unsub){FRS.unsub();FRS.unsub=null}FRS.sel=c;FRS.msgs=[];FRS.draft='';frList();frChatDraw(false);
+ FRS.unsub=kq().chatListen(c.c,function(arr){if(arr===null){toast(L('Xabarlarni yuklab bo‘lmadi','Не удалось загрузить сообщения','Could not load messages'));return}FRS.msgs=arr;frChatDraw(true)});
+}
+function frPage(){
+ if(!kq()||!S.session)return;var api=kq();
+ api.friends().then(function(r){FRS.cards=r.friends||[];S.friends=FRS.cards.map(function(x){return x.u});if(FRS.sel&&!FRS.cards.some(function(x){return x.u===FRS.sel.u})){if(FRS.unsub)FRS.unsub();FRS.unsub=null;FRS.sel=null}frList();if(!FRS.sel)frChatDraw(false)},function(){var l=document.getElementById('fr-list');if(l)l.innerHTML='<p class="muted">'+L('Serverga ulanib bo‘lmadi','Нет связи с сервером','Could not reach the server')+'</p>'});
+ kqReqLoad(true);setTimeout(frList,600);frList();frChatDraw(false);
+}
+document.addEventListener('click',function(e){
+ var m=e.target.closest&&e.target.closest('[data-frmsg]');if(m){frOpen(m.dataset.frmsg);return}
+ var r=e.target.closest&&e.target.closest('[data-frrm]');if(!r)return;var u=r.dataset.frrm;
+ if(!confirm(L(u+' do‘stlar ro‘yxatidan o‘chirilsinmi?','Удалить '+u+' из друзей?','Remove '+u+' from your friends?')))return;
+ r.disabled=true;kq().friendRemove(u).then(function(){FRS.cards=FRS.cards.filter(function(x){return x.u!==u});S.friends=S.friends.filter(function(x){return x!==u});sv('friends',S.friends,true);if(FRS.sel&&FRS.sel.u===u){if(FRS.unsub)FRS.unsub();FRS.unsub=null;FRS.sel=null;frChatDraw(false)}frList()},function(){r.disabled=false;toast(L('Serverga ulanib bo‘lmadi','Нет связи с сервером','Could not reach the server'))})
+},true);
+document.addEventListener('input',function(e){if(e.target.id==='fr-text')FRS.draft=e.target.value},true);
+document.addEventListener('submit',function(e){
+ if(!e.target||e.target.id!=='fr-form')return;e.preventDefault();var v=(FRS.draft||'').trim(),f=e.target;if(!v||!FRS.sel||f.dataset.busy)return;
+ f.dataset.busy='1';var u=FRS.sel.u;
+ kq().chatSend(u,v).then(function(){FRS.draft='';var i=document.getElementById('fr-text');if(i){i.value='';i.focus()}},function(er){toast(er&&er.code==='not-friends'?L('Faqat do‘stlarga yozish mumkin.','Писать можно только друзьям.','You can only message approved friends.'):er&&er.code==='rate'?L('Sekinroq yozing.','Не так быстро.','Slow down a little.'):L('Yuborilmadi. Qayta urinib ko‘ring.','Не отправлено. Повторите.','Not sent. Please try again.'))}).then(function(){delete f.dataset.busy})
+},true);
+var _rm3=renderMain;renderMain=function(){_rm3();try{if(S.view==='friends')frPage();else if(FRS.unsub){FRS.unsub();FRS.unsub=null;FRS.sel=null}}catch(e){console.warn('friends page',e)}};
 
 /* ---- friends: search registered players (login required) ---- */
 function kqResRows(){var r=S.kfrRes;if(r===undefined||r===null)return '';if(!r.length)return '<p class="muted">'+L('Hech kim topilmadi.','Никого не найдено.','No players found.')+'</p>';
@@ -2515,14 +2575,13 @@ function kqFriendsLoad(force){
 function kqLobbyFriends(){
  var m=$('#main'),f=m&&m.querySelector('form[data-form="friend"]');if(!f||f.dataset.kq)return;f.dataset.kq='1';
  var list=m.querySelector('.friend-list');
- var local=document.createElement('details');local.className='kq-local';local.innerHTML='<summary>'+L('＋ Shu qurilmadagi o‘yinchini qo‘shish','＋ Добавить игрока с этого устройства','＋ Add a player on this device')+'</summary>';
- f.parentNode.insertBefore(local,f);local.appendChild(f);
- var box=document.createElement('div');box.className='kq-fr';local.parentNode.insertBefore(box,local);
+ f.style.display='none';f.hidden=true;
+ var box=document.createElement('div');box.className='kq-fr';f.parentNode.insertBefore(box,f);
  if(!S.session){
   box.innerHTML='<p class="muted">'+L('Do‘st qidirish uchun tizimga kiring. Faqat ro‘yxatdan o‘tgan o‘yinchilar topiladi.','Войдите, чтобы искать друзей. Находятся только зарегистрированные игроки.','Log in to search for friends. Only registered players can be found.')+'</p><button class="btn primary" data-a="openlogin">'+esc(t('login'))+'</button>';
   if(list)list.innerHTML='';return}
- box.innerHTML='<label class="kq-search">🔍<input id="kq-frq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(L('Login bo‘yicha o‘yinchi qidirish','Поиск игрока по логину','Search players by username'))+'" value="'+esc(S.kfrQ||'')+'"></label><div id="kq-frres" class="friend-list">'+kqResRows()+'</div>';
- kqFriendsLoad();kqMarkOnline();
+ box.innerHTML='<div class="kq-myid">'+L('Sizning ID raqamingiz','Ваш ID','Your player ID')+': <b id="kq-pid">'+esc(S.pid||'…')+'</b>'+(S.pid?' <button type="button" class="btn sm" data-kqcopy="'+esc(S.pid)+'">'+L('Nusxa','Копировать','Copy')+'</button>':'')+'</div><div id="kq-frreq"></div><label class="kq-search">🔍<input id="kq-frq" type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(L('Login yoki ID bo‘yicha qidirish','Поиск по логину или ID','Search by username or player ID'))+'" value="'+esc(S.kfrQ||'')+'"></label><div id="kq-frres" class="friend-list">'+kqResRows()+'</div>';
+ kqFriendsLoad();kqMarkOnline();kqReqLoad(true);
 }
 var _fq=0;
 document.addEventListener('input',function(e){
@@ -2530,6 +2589,16 @@ document.addEventListener('input',function(e){
  if(q.length<2){S.kfrRes=null;var h0=$('#kq-frres');if(h0)h0.innerHTML='';return}
  _fq=setTimeout(function(){var api=kq();if(!api)return;api.friendSearch(q).then(function(r){if(S.kfrQ!==q)return;S.kfrRes=r.results||[];var h=$('#kq-frres');if(h)h.innerHTML=kqResRows()},function(){var h=$('#kq-frres');if(h)h.innerHTML='<p class="muted">'+L('Qidirib bo‘lmadi','Не удалось выполнить поиск','Search failed')+'</p>'})},350);
 });
+
+/* ---- friend requests need approval; every account has its own 8-digit ID ---- */
+function kqReqHtml(){var r=S.kfrReq||[];return r.map(function(x){return '<div class="friend-row kq-req"><span class="friend-avatar">'+esc(x.u.slice(0,1).toUpperCase())+'</span><b>'+esc(x.u)+'</b><span class="muted small-note">'+L('do‘st bo‘lishni xohlaydi','хочет дружить','wants to be friends')+'</span><span class="spacer"></span><button class="btn primary sm" data-kqreq="1" data-u="'+esc(x.u)+'">'+L('Qabul','Принять','Accept')+'</button><button class="btn sm" data-kqreq="0" data-u="'+esc(x.u)+'">'+L('Rad etish','Отклонить','Decline')+'</button></div>'}).join('')}
+function kqReqLoad(force){var api=kq();if(!api||!api.friendRequests||!S.session)return;if(!force&&S.kreqAt&&Date.now()-S.kreqAt<30000)return;S.kreqAt=Date.now();
+ api.friendRequests().then(function(r){S.kfrReq=r.requests||[];var h=$('#kq-frreq');if(h)h.innerHTML=kqReqHtml()},function(){})}
+document.addEventListener('click',function(e){
+ var c=e.target.closest&&e.target.closest('[data-kqcopy]');if(c){var v=c.dataset.kqcopy;try{navigator.clipboard.writeText(v).then(function(){toast(L('ID nusxalandi','ID скопирован','ID copied'))})}catch(x){toast(v)}return}
+ var b=e.target.closest&&e.target.closest('[data-kqreq]');if(!b||!kq())return;b.disabled=true;var ok=b.dataset.kqreq==='1';
+ kq().friendRespond(b.dataset.u,ok).then(function(){S.kfrReq=(S.kfrReq||[]).filter(function(x){return x.u!==b.dataset.u});var h=$('#kq-frreq');if(h)h.innerHTML=kqReqHtml();if(ok){S.kfrAt=0;kqFriendsLoad(true);toast(L('Do‘st qo‘shildi','Друг добавлен','Friend added'))}},function(){b.disabled=false;toast(L('Bajarib bo‘lmadi','Не удалось','Could not do that'))})},true);
+var _ou=window.kqApp.onUserDoc;window.kqApp.onUserDoc=function(d){var first=d&&d.playerId&&S.pid!==d.playerId;if(d&&d.playerId)S.pid=d.playerId;_ou(d);if(first&&S.view==='lobby'){var el=document.getElementById('kq-pid');if(el)el.textContent=S.pid}};
 function kqPingStart(){if(KQ16.pt||!S.session)return;var api=kq();KQ16.pt=setInterval(function(){var a=kq();if(!S.session||!a||!a.ping||document.hidden)return;a.ping().catch(function(){})},60000);if(api&&api.ping)api.ping().catch(function(){})}
 /* a player added "on this device" only joins the room, never the searchable friend list */
 document.addEventListener('submit',function(e){
@@ -2555,7 +2624,7 @@ document.addEventListener('click',function(e){
  else if(a==='resume'){kqEnterFS();kqResume()}
  else if(a==='dropresume'){kqClearPlay();renderMain()}
  else if(a==='hidehint'){try{localStorage.setItem('kq_iosHint','1')}catch(x){}renderMain()}
- else if(a==='fradd'){var api=kq();if(!api)return;api.friendAdd(v).then(function(){S.kfrAt=0;kqFriendsLoad(true);toast(L('Do‘st qo‘shildi','Друг добавлен','Friend added'))},function(){toast(L('Qo‘shib bo‘lmadi','Не удалось добавить','Could not add this player'))})}
+ else if(a==='fradd'){var api=kq();if(!api)return;api.friendAdd(v).then(function(r){S.kfrAt=0;kqFriendsLoad(true);toast(r&&r.state==='friends'?L('Do‘st qo‘shildi','Друг добавлен','Friend added'):L('So‘rov yuborildi. Qabul qilishini kuting.','Запрос отправлен. Ждите подтверждения.','Request sent. Waiting for approval.'))},function(){toast(L('Qo‘shib bo‘lmadi','Не удалось добавить','Could not add this player'))})}
 });
 /* removing a friend also removes it on the server (the click is confirmed first by the guard above) */
 document.addEventListener('click',function(e){

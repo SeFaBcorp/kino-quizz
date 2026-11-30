@@ -44,6 +44,7 @@ service cloud.firestore {
       allow delete: if false;
       match /priv/{u} { allow read, write: if signedIn() && request.auth.uid == u; }   // the secret character never reaches the opponent
     }
+    match /chats/{pair}/msgs/{m} { allow read: if signedIn() && request.auth.uid in pair.split('_'); allow write: if false; }   // written by the server after it checks the friendship
     match /inbox/{u} { allow read, delete: if signedIn() && request.auth.uid == u; }  // invitations are written by the server only
     match /settings/{d} { allow read: if true; allow write: if isAdmin(); }
   }

@@ -251,7 +251,7 @@ app.post('/api/session', needUser, wrap(async (req, res) => {
     return res.status(403).json({ code: 'temp-expired', error: 'Temporary password expired' });
   }
   if ((u.customClaims || {}).role !== d.role) await auth.setCustomUserClaims(u.uid, { ...(u.customClaims || {}), role: d.role });
-  res.json({ role: d.role, username: d.username, email });
+  res.json({ role: d.role, username: d.username, email, playerId: await ensurePid(u.uid) });
 }));
 
 // A signed-in member changes their own login name (the e-mail stays as it is).
@@ -275,9 +275,23 @@ const privateIp = ip => {
   const x = ip.toLowerCase(); return x === '::' || x === '::1' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || (x.startsWith('::ffff:') && privateIp(x.slice(7)));
 };
 
+/* ---------- player ID: every account gets its own unique 8-digit number (shown in the lobby, searchable by friends) ---------- */
+async function ensurePid(uid) {
+  const ref = db.doc('users/' + uid), d = (await ref.get()).data() || {};
+  if (d.playerId) return d.playerId;
+  for (let i = 0; i < 25; i++) {
+    const id = String(10000000 + crypto.randomInt(90000000));   // 8 digits, never starts with 0
+    try { await db.doc('playerIds/' + id).create({ uid }); } catch { continue; }
+    const fresh = (await ref.get()).data() || {};
+    if (fresh.playerId) { await db.doc('playerIds/' + id).delete().catch(() => {}); return fresh.playerId; }   // another request won the race
+    await ref.set({ playerId: id }, { merge: true }); return id;
+  }
+  return null;
+}
+
 /* ---------- friends: only signed-in members can search, and only registered usernames are found ---------- */
 const FRIEND_MAX = 100, ONLINE_MS = 150e3;
-async function nameCards(uids) {
+async function nameCards(uids, me) {
   if (!uids.length) return [];
   const [users, pres] = await Promise.all([
     db.getAll(...uids.map(u => db.doc('users/' + u))),
@@ -285,7 +299,7 @@ async function nameCards(uids) {
   ]);
   const now = Date.now();
   return users.map((d, i) => d.exists && d.data().username
-    ? { u: d.data().username, on: now - Number((pres[i].data() || {}).t || 0) < ONLINE_MS } : null).filter(Boolean);
+    ? { u: d.data().username, on: now - Number((pres[i].data() || {}).t || 0) < ONLINE_MS, ...(me ? { c: [me, uids[i]].sort().join('_') } : {}) } : null).filter(Boolean);
 }
 async function uidOfName(name) {
   const n = lower(name); if (!USERNAME_RE.test(n)) return null;
@@ -298,31 +312,62 @@ app.post('/api/friends/ping', needUser, wrap(async (req, res) => {
 app.get('/api/friends', needUser, wrap(async (req, res) => {
   const s = await db.doc('friends/' + req.user.uid).get();
   const ids = ((s.data() || {}).list || []).slice(0, FRIEND_MAX);
-  res.json({ friends: await nameCards(ids) });
+  res.json({ friends: await nameCards(ids, req.user.uid) });
 }));
 app.get('/api/friends/search', needUser, wrap(async (req, res) => {
   if (!allow('fs:' + req.user.uid, 40, 60e3)) return res.status(429).json({ code: 'rate', error: 'Too many searches' });
   const q = lower(req.query.q);
   if (!/^[a-z0-9._-]{2,24}$/.test(q)) return res.json({ results: [] });
+  if (/^\d{7,9}$/.test(q)) {   // exact player ID
+    const s = await db.doc('playerIds/' + q).get(), uid = s.exists ? s.data().uid : null;
+    return res.json({ results: uid && uid !== req.user.uid ? await nameCards([uid]) : [] });
+  }
   const snap = await db.collection('usernames').orderBy(admin.firestore.FieldPath.documentId()).startAt(q).endAt(q + '\uf8ff').limit(10).get();
   const ids = snap.docs.map(d => d.data().uid).filter(u => u && u !== req.user.uid);
   res.json({ results: await nameCards(ids) });
 }));
+async function addBoth(a, b) {
+  for (const [x, y] of [[a, b], [b, a]]) {
+    const ref = db.doc('friends/' + x), cur = ((await ref.get()).data() || {}).list || [];
+    if (!cur.includes(y)) { if (cur.length >= FRIEND_MAX) return false; await ref.set({ list: [...cur, y] }); }
+  }
+  return true;
+}
+// Adding a friend only SENDS A REQUEST; the other player must approve it (or have asked you first, then you are connected at once).
 app.post('/api/friends/add', needUser, wrap(async (req, res) => {
   if (!allow('fa:' + req.user.uid, 30, 3600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
-  const fid = await uidOfName(req.body.username);
-  if (!fid || fid === req.user.uid) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
-  const ref = db.doc('friends/' + req.user.uid), cur = ((await ref.get()).data() || {}).list || [];
-  if (!cur.includes(fid)) {
-    if (cur.length >= FRIEND_MAX) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
-    await ref.set({ list: [...cur, fid] });
+  const me = req.user.uid, fid = await uidOfName(req.body.username);
+  if (!fid || fid === me) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
+  const mine = ((await db.doc('friends/' + me).get()).data() || {}).list || [];
+  if (mine.includes(fid)) return res.json({ ok: true, state: 'friends' });
+  const inc = ((await db.doc('friendReq/' + me).get()).data() || {}).from || [];
+  if (inc.includes(fid)) {
+    if (!(await addBoth(me, fid))) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
+    await db.doc('friendReq/' + me).set({ from: inc.filter(x => x !== fid) });
+    return res.json({ ok: true, state: 'friends' });
   }
+  await db.doc('friendReq/' + fid).set({ from: FV.arrayUnion(me) }, { merge: true });
+  res.json({ ok: true, state: 'sent' });
+}));
+app.get('/api/friends/requests', needUser, wrap(async (req, res) => {
+  const from = ((await db.doc('friendReq/' + req.user.uid).get()).data() || {}).from || [];
+  res.json({ requests: await nameCards(from.slice(0, 50)) });
+}));
+app.post('/api/friends/respond', needUser, wrap(async (req, res) => {
+  if (!allow('fr:' + req.user.uid, 60, 3600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const me = req.user.uid, fid = await uidOfName(req.body.username); if (!fid) return res.json({ ok: true });
+  const ref = db.doc('friendReq/' + me), from = ((await ref.get()).data() || {}).from || [];
+  if (!from.includes(fid)) return res.json({ ok: true });
+  if (req.body.accept === true && !(await addBoth(me, fid))) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
+  await ref.set({ from: from.filter(x => x !== fid) });
   res.json({ ok: true });
 }));
 app.post('/api/friends/remove', needUser, wrap(async (req, res) => {
   const fid = await uidOfName(req.body.username); if (!fid) return res.json({ ok: true });
   const ref = db.doc('friends/' + req.user.uid), cur = ((await ref.get()).data() || {}).list || [];
   await ref.set({ list: cur.filter(x => x !== fid) });
+  const oref = db.doc('friends/' + fid), ocur = ((await oref.get()).data() || {}).list || [];
+  await oref.set({ list: ocur.filter(x => x !== req.user.uid) });
   res.json({ ok: true });
 }));
 
@@ -336,6 +381,20 @@ app.post('/api/rooms/invite', needUser, wrap(async (req, res) => {
   const fid = await uidOfName(req.body.username);
   if (!fid || fid === req.user.uid) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
   await db.doc('inbox/' + fid).set({ code, from: room.data().hostName || 'Player', game: 'akinator', t: Date.now() });
+  res.json({ ok: true });
+}));
+
+/* ---------- private messages between approved friends only (the server checks the friendship on every send) ---------- */
+app.post('/api/chat/send', needUser, wrap(async (req, res) => {
+  const me = req.user.uid;
+  if (!allow('cs:' + me, 30, 60e3)) return res.status(429).json({ code: 'rate', error: 'Slow down' });
+  const text = String(req.body.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!text) return res.status(400).json({ code: 'empty', error: 'Empty message' });
+  const fid = await uidOfName(req.body.username); if (!fid || fid === me) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
+  const [a, b] = await Promise.all([db.doc('friends/' + me).get(), db.doc('friends/' + fid).get()]);
+  if (!((a.data() || {}).list || []).includes(fid) || !((b.data() || {}).list || []).includes(me)) return res.status(403).json({ code: 'not-friends', error: 'You can only message approved friends' });
+  const pair = [me, fid].sort().join('_'), mine = (await db.doc('users/' + me).get()).data() || {};
+  await db.collection('chats/' + pair + '/msgs').add({ from: me, u: mine.username || 'Player', text, t: Date.now() });
   res.json({ ok: true });
 }));
 
