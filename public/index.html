@@ -733,6 +733,19 @@ body{background:radial-gradient(ellipse at 85% -15%,rgba(125,91,255,.14),transpa
 .quiz-media-item .img-fail{display:grid;place-items:center;height:clamp(160px,30vh,260px);border-radius:12px;background:#100d19;color:#b9b0d8;font-size:14px;text-align:center;padding:16px}
 .pay-box{display:grid;gap:8px;padding:12px;border-radius:14px;background:rgba(34,160,90,.12);border:1px solid rgba(34,160,90,.35)}
 .pay-box .btn{text-align:center;text-decoration:none}
+
+/* v19h: pictures and videos always sit fully inside their frame (no zoom, no crop); music clues never show a name */
+:root:root:root .quiz-media-item img,:root:root:root .quiz-media-item video{width:auto;height:auto;max-width:100%;max-height:min(60vh,480px);object-fit:contain;object-position:center;font-size:0}
+:root:root:root .quiz-media-grid>.quiz-media-item:not(:only-child){min-height:200px}
+:root:root:root .quiz-media-grid>.quiz-media-item:not(:only-child) img,:root:root:root .quiz-media-grid>.quiz-media-item:not(:only-child) video{width:100%;height:240px;max-height:240px;object-fit:contain}
+:root:root:root .quiz-media-item img{user-select:none;-webkit-user-drag:none}
+:root:root:root .quiz-media-item.img-fail{display:grid;place-items:center;min-height:140px;color:#cfc8e6;font-size:14px;text-align:center;padding:16px}
+:root:root:root .store-product-image{background:#100d19}
+:root:root:root .store-product-image img{object-fit:contain;padding:4px;box-sizing:border-box}
+:root:root:root .up-prev{display:block;width:100%;height:auto;max-width:100%;max-height:220px;object-fit:contain;background:#100d19}
+:root:root:root audio.up-prev{max-height:44px;background:none}
+.kq-cover.top{height:max(64px,21%)}
+.kq-cover.sp{width:100%;clip-path:inset(0 84px 0 0)}
 </style>
 
 <div id="scene" aria-hidden="true"></div>
@@ -1087,7 +1100,7 @@ html[data-fx] .dashboard-hero .hero-art{filter:drop-shadow(0 20px 40px rgba(0,0,
 
 html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] html[data-preset="doomsday"] @keyframes sc-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-14px) rotate(2deg)}}
 @media(max-width:700px){</style>
-<script>var KQ_BUILD='19g'</script><script src="firebase-config.js?v=19g"></script>
+<script>var KQ_BUILD='19h'</script><script src="firebase-config.js?v=19h"></script>
 <script>
 (function(){
 'use strict';
@@ -1202,18 +1215,42 @@ function resolveMediaAsset(asset){
   req.onerror=function(){reject(req.error||new Error('Could not load uploaded media.'))};
  })});
 }
-function mediaAssetHtml(asset){
- if(asset&&asset.missing)return'<div class="quiz-media-item img-fail">'+esc(L('Bu fayl boshqa qurilmada yuklangan va hozir mavjud emas. Yaratuvchi uni qayta yuklashi kerak.','Этот файл загружен на другом устройстве и недоступен. Автору нужно загрузить его заново.','This clue file was uploaded on another device and is not available. The creator needs to upload it again.'))+'</div>';if(!asset||!asset.src)return'';
- var src=esc(asset.src),yt=youtubeId(asset.src),sp=spotifyEmbedUrl(asset.src),type=String(asset.type||'').toLowerCase();
- if(yt){var music=asset.cat===2;
-  return'<div class="quiz-media-item media-embed"><div class="kq-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3'+(music?'&controls=0&disablekb=1&fs=0':'')+'" title="Clue" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'+
-  '<div class="kq-cover '+(music?'full':'top')+'" aria-hidden="true">'+(music?'<div class="kq-cover-in"><div class="kq-eq big"><i></i><i></i><i></i><i></i><i></i></div><b>'+esc(L('Tinglang','Слушайте','Listen'))+'</b><small>'+esc(L('Ijro / pauza uchun bosing','Нажмите: играть / пауза','Tap to play / pause'))+'</small></div>':'')+'</div></div></div>'}
- if(sp)return'<div class="quiz-media-item media-embed spotify-embed"><div class="kq-frame sp"><iframe src="'+esc(sp)+'" title="Music clue" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>'+(asset.cat===2?'<div class="kq-cover sp" aria-hidden="true"></div>':'')+'</div></div>';
- if(type.indexOf('image/')===0||(!type&&/\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><img src="'+src+'" alt="Quiz clue"></div>';
- if(type.indexOf('video/')===0||(!type&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item"><video controls playsinline preload="metadata" controlsList="nodownload" disablePictureInPicture src="'+src+'"></video></div>';
- if(type.indexOf('audio/')===0||(!type&&/\.(mp3|m4a|wav|ogg|aac|flac)(\?|#|$)/i.test(asset.src)))return'<div class="quiz-media-item kq-audio"><button type="button" class="kq-ap-btn" data-kqap="toggle" aria-label="Play">▶</button><div class="kq-ap-mid"><div class="kq-eq"><i></i><i></i><i></i><i></i><i></i></div><input type="range" class="kq-ap-seek" min="0" max="1000" value="0" data-kqap="seek" aria-label="Seek"><span class="kq-ap-time">0:00</span></div><audio preload="metadata" src="'+src+'"></audio></div>';
- return'<div class="quiz-media-item media-embed"><iframe src="'+esc(embedSrc)+'" title="Embedded quiz clue" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>';
+function mediaFailHtml(msg){return'<div class="quiz-media-item img-fail">'+esc(msg)+'</div>'}
+/* Audio-only player: used for music clues so the picture / file name / title is never visible. */
+function audioPlayerHtml(src){
+ return'<div class="quiz-media-item kq-audio"><button type="button" class="kq-ap-btn" data-kqap="toggle" aria-label="Play">▶</button><div class="kq-ap-mid"><div class="kq-eq"><i></i><i></i><i></i><i></i><i></i></div><input type="range" class="kq-ap-seek" min="0" max="1000" value="0" data-kqap="seek" aria-label="Seek"><span class="kq-ap-time">0:00</span></div><audio preload="metadata" src="'+src+'"></audio></div>';
 }
+function mediaAssetHtml(asset){
+ try{
+  if(asset&&asset.missing)return mediaFailHtml(L('Bu fayl boshqa qurilmada yuklangan va hozir mavjud emas. Yaratuvchi uni qayta yuklashi kerak.','Этот файл загружен на другом устройстве и недоступен. Автору нужно загрузить его заново.','This clue file was uploaded on another device and is not available. The creator needs to upload it again.'));
+  if(!asset||!asset.src)return'';
+  var raw=String(asset.src),src=esc(raw),yt=youtubeId(raw),sp=spotifyEmbedUrl(raw),type=String(asset.type||'').toLowerCase(),music=asset.cat===2;
+  if(yt){
+   /* YouTube shows the video title on top and in the pause screen. Music rounds are fully covered; other rounds hide the title bar. */
+   return'<div class="quiz-media-item media-embed"><div class="kq-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+yt+'?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&cc_load_policy=0'+(music?'&controls=0&disablekb=1&fs=0':'')+'" title="Media" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'+
+   '<div class="kq-cover '+(music?'full':'top')+'" aria-hidden="true">'+(music?'<div class="kq-cover-in"><div class="kq-eq big"><i></i><i></i><i></i><i></i><i></i></div><b>'+esc(L('Tinglang','Слушайте','Listen'))+'</b><small>'+esc(L('Ijro / pauza uchun bosing','Нажмите: играть / пауза','Tap to play / pause'))+'</small></div>':'')+'</div></div></div>';
+  }
+  if(sp)return'<div class="quiz-media-item media-embed spotify-embed"><div class="kq-frame sp"><iframe src="'+esc(sp)+'" title="Media" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>'+(music?'<div class="kq-cover sp" aria-hidden="true"></div>':'')+'</div></div>';
+  var isImg=type.indexOf('image/')===0||(!type&&/\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(raw));
+  var isVid=type.indexOf('video/')===0||(!type&&/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(raw));
+  var isAud=type.indexOf('audio/')===0||(!type&&/\.(mp3|m4a|wav|ogg|aac|flac)(\?|#|$)/i.test(raw));
+  if(isImg)return'<div class="quiz-media-item"><img src="'+src+'" alt="" draggable="false"></div>';
+  if(isVid){
+   if(music)return audioPlayerHtml(src);   /* a music clip that was uploaded as a video: play the sound only, hide the picture */
+   return'<div class="quiz-media-item"><video controls playsinline preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture src="'+src+'"></video></div>';
+  }
+  if(isAud)return audioPlayerHtml(src);
+  /* Unknown link type: never crash. Try it as a picture; if the browser cannot show it, the frame shows a short note. */
+  if(/^(https?:|data:image\/|blob:)/i.test(raw))return'<div class="quiz-media-item"><img src="'+src+'" alt="" draggable="false"></div>';
+  return mediaFailHtml(L('Bu media ko‘rsatilmadi.','Это медиа не удалось показать.','This media could not be shown.'));
+ }catch(err){console.error('mediaAssetHtml failed:',err);return mediaFailHtml(L('Bu media ko‘rsatilmadi.','Это медиа не удалось показать.','This media could not be shown.'))}
+}
+/* A picture / video that cannot load shows a tidy note inside its frame instead of broken-image text. */
+document.addEventListener('error',function(e){
+ var el=e.target;if(!el||!el.tagName||!el.closest)return;
+ var item=el.closest('.quiz-media-item');if(!item||item.classList.contains('img-fail'))return;
+ if(el.tagName==='IMG'||el.tagName==='VIDEO'||el.tagName==='AUDIO'){item.classList.add('img-fail');item.textContent=L('Bu media yuklanmadi.','Это медиа не загрузилось.','This media could not be loaded.')}
+},true);
 
 /* ---------- translations ---------- */
 var I18N={
@@ -2468,6 +2505,7 @@ var _rm=renderMain;renderMain=function(){_rm();try{kqSync()}catch(e){console.war
  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-kqap="toggle"]');if(!b)return;var a=au(b);if(!a)return;
   document.querySelectorAll('.kq-audio audio').forEach(function(o){if(o!==a&&!o.paused)o.pause()});
   if(a.paused){var pr=a.play();if(pr&&pr.catch)pr.catch(function(){toast(L('Ovozni ijro etib bo‘lmadi','Не удалось воспроизвести звук','Could not play the sound'))})}else a.pause()});
+ document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='AUDIO'&&('mediaSession' in navigator)&&window.MediaMetadata){try{navigator.mediaSession.metadata=new MediaMetadata({title:'KinoQuiz',artist:'',album:''})}catch(_){}}},true);
  ['play','pause','ended','timeupdate','loadedmetadata'].forEach(function(ev){document.addEventListener(ev,function(e){if(e.target&&e.target.tagName==='AUDIO')ui(e.target)},true)});
  document.addEventListener('input',function(e){var r=e.target;if(!r.matches||!r.matches('[data-kqap="seek"]'))return;var a=au(r);if(a&&a.duration){r.dataset.drag='1';a.currentTime=r.value/1000*a.duration;clearTimeout(r._t);r._t=setTimeout(function(){delete r.dataset.drag},400)}},true);
 })();
