@@ -93,6 +93,9 @@ async function adminChats() {
   const snap = await db.collection('users').where('role', 'in', ['admin', 'owner']).get();
   return (await Promise.all(snap.docs.map(d => chatOf(d.id)))).filter(Boolean);
 }
+// Where support messages from customers go: the Telegram group in SUPPORT_GROUP_ID, otherwise each admin's own chat.
+const SUPPORT_GROUP = String(E.SUPPORT_GROUP_ID || '').trim();
+async function supportChats() { return SUPPORT_GROUP ? [SUPPORT_GROUP] : adminChats(); }
 async function claimUsername(name, uid) {
   const ref = db.doc('usernames/' + name.toLowerCase());
   try { await ref.create({ uid }); return true; }
@@ -600,23 +603,28 @@ async function ai(chatId, text) {
   if (!AI_KEY) return null;
   const prods = (await db.collection('products').get()).docs.map(d => d.data()).map(p => `${p.name} - $${p.price} - stock ${p.stock}`).join('\n') || 'no products yet';
   const h = history.get(chatId) || []; h.push({ role: 'user', content: text });
-  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot (it asks for their e-mail, sends a code to that e-mail, then gives a temporary password). Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. If you cannot help, or the user wants a human, or it is about payment/orders/complaints, answer with exactly [[HANDOFF]] and nothing else.`;
-  let out;
-  if (PROVIDER === 'openai') {
-    const r = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
-      body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 500, messages: [{ role: 'system', content: system }, ...h.slice(-10)] })
-    }).then(r => r.json());
-    out = r.choices?.[0]?.message?.content?.trim();
-    if (!out && r.error) console.error('openai error:', r.error.message);
-  } else {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 500, system, messages: h.slice(-10) })
-    }).then(r => r.json());
-    out = r.content?.[0]?.text?.trim();
-    if (!out && r.error) console.error('anthropic error:', r.error.message);
-  }
+  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot (it asks for their e-mail, sends a code to that e-mail, then gives a temporary password). Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
+  let out = '';
+  try {
+    if (PROVIDER === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
+        body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 700, messages: [{ role: 'system', content: system }, ...h.slice(-10)] })
+      });
+      const r = await res.json().catch(() => ({}));
+      out = (r.choices?.[0]?.message?.content || '').trim();
+      if (!out) console.error('openai: empty answer | HTTP', res.status, '|', (r.error?.message || JSON.stringify(r)).slice(0, 300));
+    } else {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system, messages: h.slice(-10) })
+      });
+      const r = await res.json().catch(() => ({}));
+      // the reply can hold several blocks (e.g. thinking + text): join only the text ones
+      out = (Array.isArray(r.content) ? r.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
+      if (!out) console.error('anthropic: empty answer | HTTP', res.status, '| stop:', r.stop_reason || '-', '|', (r.error?.message || JSON.stringify(r)).slice(0, 300));
+    }
+  } catch (e) { console.error('AI request failed:', e.message); out = ''; }
   if (!out) return null;
   h.push({ role: 'assistant', content: out }); history.set(chatId, h.slice(-10)); if (history.size > 2000) history.clear(); return out;
 }
@@ -665,7 +673,7 @@ async function recoveryEmail(chat, text, lang, from) {
     // No e-mail service: the only proof we have is that this Telegram chat is already linked to that account.
     if ((await chatOf(u.uid)) === chat) { recovery.delete(chat); return say(chat, tempMessage(u, d, await issueTemp(u.uid))); }
     recovery.delete(chat);
-    for (const c of await adminChats()) await say(c, `🆘 Password help for ${esc(email)} requested from Telegram @${esc(from)} (chat ${chat}). E-mail is not configured, could not verify.`);
+    for (const c of await supportChats()) await say(c, `🆘 Password help for ${esc(email)} requested from Telegram @${esc(from)} (chat ${chat}). E-mail is not configured, could not verify.`);
     return say(chat, tx(lang, 'noMail'));
   }
   let hash = null;
@@ -694,7 +702,21 @@ async function recoveryCode(chat, text, lang) {
 app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
   res.sendStatus(200);
   if (req.body.callback_query) return handleCallback(req.body.callback_query).catch(e => console.error(e));
-  const m = req.body.message; if (!m || m.chat?.type !== 'private') return;
+  const m = req.body.message;
+  if (m && m.chat && m.chat.type !== 'private') {   // group chats: only used by the support team
+    const gtext = (m.text || '').trim();
+    if (/^\/groupid(@\w+)?$/i.test(gtext)) return say(m.chat.id, `This group's ID: <code>${m.chat.id}</code>\nPut it in Render as <b>SUPPORT_GROUP_ID</b>.`);
+    // A team member replies to a "Support request" message -> the answer is sent to that customer.
+    if (SUPPORT_GROUP && String(m.chat.id) === SUPPORT_GROUP && gtext && !gtext.startsWith('/') && m.reply_to_message?.from?.is_bot) {
+      const target = ((m.reply_to_message.text || '').match(/\(chat (-?\d+)\)/) || [])[1];
+      if (target) {
+        const sent = await tg('sendMessage', { chat_id: target, text: `💬 ${gtext}` }).catch(() => null);
+        tg('sendMessage', { chat_id: m.chat.id, text: sent && sent.ok ? '✅ Sent to the customer' : '⚠️ Could not send (the customer may have blocked the bot)', reply_to_message_id: m.message_id }).catch(() => {});
+      }
+    }
+    return;
+  }
+  if (!m || m.chat?.type !== 'private') return;
   if (!m.text) return (m.photo || m.document) ? handleReceipt(m).catch(e => console.error(e)) : undefined;
   const chat = m.chat.id, text = m.text.trim(), from = m.from?.username || '', lang = langOf(m);
   try {
@@ -732,12 +754,14 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
     if (/^\d{6}$/.test(text) && !st) return say(chat, tx(lang, 'expired'));
     if (cmd) return say(chat, esc(tx(lang, 'welcome')));
     if (limited(chat)) return;
+    tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
     const answer = await ai(chat, text);
     if (!answer || answer.includes('[[HANDOFF]]')) {
-      for (const c of await adminChats()) await say(c, `💬 <b>Support request</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`);
+      for (const c of await supportChats()) await say(c, `💬 <b>Support request</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`);
       return say(chat, tx(lang, 'handoff'));
     }
     say(chat, esc(answer));
+    if (SUPPORT_GROUP && E.SUPPORT_FORWARD_ALL === '1') say(SUPPORT_GROUP, `👤 <b>@${esc(from || 'user')}</b> (chat ${chat}):\n${esc(text)}\n\n🤖 ${esc(answer)}`);
   } catch (e) { console.error(e); }
 });
 

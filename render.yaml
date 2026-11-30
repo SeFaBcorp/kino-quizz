@@ -15,6 +15,8 @@ services:
       - { key: AI_PROVIDER,              value: anthropic }
       - { key: ANTHROPIC_API_KEY,        sync: false }
       - { key: AI_MODEL,                 value: claude-sonnet-5-5 }
+      - { key: SUPPORT_GROUP_ID,         sync: false }
+      - { key: SUPPORT_FORWARD_ALL,      sync: false }
       - { key: OPENAI_API_KEY,           sync: false }
       - { key: OPENAI_MODEL,             sync: false }
       - { key: NEWS_REFRESH_MIN,         value: "60" }
