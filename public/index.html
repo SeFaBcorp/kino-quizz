@@ -1462,7 +1462,7 @@ if(!S.lobbyPlayers.length){S.lobbyPlayers=[S.session?S.session.name:(ld('playerN
 // One-time v3 migration: remove old multiple-choice collections and rankings. Admin creates fresh content in the new free-answer format.
 try{if(localStorage.getItem('kq_admin_content_reset_v3')!=='done'){S.cols=[];S.qs=[];S.ranks=[];sv('cols',[]);sv('qs',[]);sv('ranks',[]);localStorage.setItem('kq_admin_content_reset_v3','done')}}catch(e){S.cols=[];S.qs=[];S.ranks=[]}
 // Remove demo news placeholders; only real admin-published items remain.
-S.news=S.news.filter(function(n){return n&&!n.sample});sv('news',S.news);
+S.news=S.news.filter(function(n){return n&&!n.sample});S.news=kqCleanNews(S.news);sv('news',S.news);
 var VIEWS_LIST=['dashboard','news','quiz','create','lobby','friends','store','profile','support'];
 var SUPPORT_USER='KinoQuizofficial_bot';
 function t(k){var d=I18N[S.lang];return d&&d[k]!=null?d[k]:(I18N.en[k]!=null?I18N.en[k]:k)}
@@ -1495,6 +1495,25 @@ function kqPush(k,v){
   }else if(k==='bot'&&isAdmin()){api.setSetting({bot:v}).catch(kqFail)}
  }catch(e){kqFail(e)}
 }
+/* ---- news hardening: repair or drop malformed records so cards never show NC_UNDEFINED / Invalid Date / empty titles ---- */
+function kqCleanNews(arr){
+ if(!Array.isArray(arr))return [];
+ var today=new Date().toISOString().slice(0,10),out=[];
+ arr.forEach(function(n){
+  if(!n||typeof n!=='object'||!n.id)return;
+  var en=n.tr&&n.tr.en,title=String(n.title||(en&&en.title)||'').trim();
+  if(!title)return;                                   /* no headline = nothing to show */
+  var c=n;                                            /* keep original object identity for admin saves */
+  var cat=NCATS.indexOf(n.cat)>-1?n.cat:'premieres';
+  var d=n.date;
+  if(d&&typeof d.toDate==='function')d=d.toDate().toISOString().slice(0,10);
+  else if(typeof d==='number')d=new Date(d).toISOString().slice(0,10);
+  d=String(d||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||isNaN(new Date(d+'T12:00:00')))d=(typeof n.at==='number'&&n.at>0)?new Date(n.at).toISOString().slice(0,10):today;
+  out.push(Object.assign({},c,{title:title,cat:cat,date:d,about:String(n.about||'')}));
+ });
+ return out;
+}
 /* Re-render after server data arrives, but never while someone is typing, creating, or mid-question. */
 function kqRefresh(){
  var ae=document.activeElement,md=$('#modal');
@@ -1504,7 +1523,8 @@ function kqRefresh(){
 window.kqApp={
  onData:function(kind,arr){
   if(kind==='settings'){if(arr&&typeof arr.bot==='string'){S.bot=arr.bot;sv('bot',S.bot,true)}kqRefresh();return}
-  var map={};arr.forEach(function(it){map[it.id]=stable(it);if(kind==='ranks'||kind==='orders')SENT[kind+it.id]=1});
+  if(kind==='news')arr=kqCleanNews(arr);
+   var map={};arr.forEach(function(it){map[it.id]=stable(it);if(kind==='ranks'||kind==='orders')SENT[kind+it.id]=1});
   REMOTE[kind]=map;LOADED[kind]=true;S[kind]=arr;sv(kind,arr,true);kqRefresh();
  },
  onSession:function(s){
@@ -1528,7 +1548,7 @@ window.kqApp={
  onNotice:function(c){toast(c==='owner-claimed'?L('Egasi hisobi xavfsizlik uchun tiklandi. “Parolni unutdingizmi?” orqali emailga vaqtinchalik parol oling.','Аккаунт владельца сброшен в целях безопасности. Нажмите «Забыли пароль?» и получите временный пароль на email.','The owner account was reset for security. Press “Forgot password?” and get a temporary password by e-mail.'):L('Vaqtinchalik parol muddati tugadi. “Parolni unutdingizmi?” orqali yangisini oling.','Срок временного пароля истёк. Запросите новый через «Забыли пароль?».','Your temporary password expired. Request a new one with “Forgot password?”.'))}
 };
 function me(){return S.session?S.session.name:'guest'}
-function fmtDate(iso){try{return new Date(iso+'T12:00:00').toLocaleDateString(LOCALE[S.lang],{day:'2-digit',month:'short',year:'numeric'})}catch(e){return iso}}
+function fmtDate(iso){try{var d=new Date(iso+'T12:00:00');if(isNaN(d))return '';return d.toLocaleDateString(LOCALE[S.lang],{day:'2-digit',month:'short',year:'numeric'})}catch(e){return ''}}
 
 function allCollections(){
  var out=SEED_COLS.concat(S.cols);
@@ -1866,7 +1886,7 @@ function newsRow(n){
  '<span>'+esc(t('source'))+': '+esc(n.source)+'</span>'+(n.sample?'<span class="badge">'+esc(t('sample'))+'</span>':'')+(n.auto?'<span class="badge">'+esc(L('Avto-tarjima','Автоперевод','Auto-translated'))+'</span>':'')+(safeUrl(n.url)?'<a href="'+esc(safeUrl(n.url))+'" target="_blank" rel="noopener noreferrer">'+esc(L('Asl maqola ↗','Оригинал ↗','Read story ↗'))+'</a>':'')+
  (isAdmin()?'<button class="btn sm danger" data-a="delnews" data-id="'+esc(n.id)+'">'+esc(t('del'))+'</button>':'')+'</div></div></article>';
 }
-function sortedNews(){return S.news.slice().sort(function(a,b){return b.date.localeCompare(a.date)})}
+function sortedNews(){return S.news.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})}
 function collCard(c){
  if(!c||!Array.isArray(c.items))return '<article class="card pad empty">No quiz published yet.</article>';
  var bst=bestFor(c.id);var ok=canPlay(c);
