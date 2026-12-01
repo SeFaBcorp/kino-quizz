@@ -8,6 +8,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { fileURLToPath } from 'url';
 import { setupNews } from './news.js';
+import { setupSEO } from './seo.js';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -184,8 +185,14 @@ app.use((req, res, next) => {
   res.set({ 'Access-Control-Allow-Origin': o && ORIGINS.includes(o) ? o : ORIGINS[0] || '*', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
   if (req.method === 'OPTIONS') return res.sendStatus(204); next();
 });
-app.use(express.static(path.join(__dir, 'public'), { setHeaders: (res, f) => { if (/\.(html|js|css|webmanifest)$/.test(f)) res.setHeader('Cache-Control', 'no-cache, must-revalidate'); } }));   // phones always re-check the page and scripts
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e); res.status(500).json({ error: 'server error', code: 'server/error' }); });
+// v28 SEO: compression, meta tags, content pages, sitemap and robots - registered BEFORE the static files so "/" and "/uz/" get proper tags
+try { const { default: compression } = await import('compression'); app.use(compression()); } catch { console.log('seo: install the "compression" package to gzip pages (npm install)'); }
+setupSEO({ app, db, wrap, origin: (E.SITE_ORIGIN || '').split(',')[0].trim() || PUBLIC, dir: path.join(__dir, 'public') });
+app.use(express.static(path.join(__dir, 'public'), { index: false, setHeaders: (res, f) => {
+  if (/\.(html|js|css|webmanifest)$/.test(f)) res.setHeader('Cache-Control', 'no-cache, must-revalidate');         // phones always re-check the page and scripts
+  else if (/\.(png|jpe?g|gif|webp|svg|ico|mp3|woff2?)$/.test(f)) res.setHeader('Cache-Control', 'public, max-age=604800');   // pictures and sound: one week
+} }));
 const needUser = async (req, res, next) => {
   try { req.user = await auth.verifyIdToken((req.headers.authorization || '').replace('Bearer ', '')); next(); }
   catch { res.status(401).json({ error: 'unauthorized', code: 'auth/unauthorized' }); }

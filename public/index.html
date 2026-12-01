@@ -1,4 +1,4 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0E0C1B"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="KinoQuiz"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>KinoQuiz</title><meta name="description" content="Seven-round quiz collections with three private answer attempts, actor media galleries and interactive embedded media, friend lobby and store."><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0E0C1B"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="KinoQuiz"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>KinoQuiz — kino viktorina, film testi va kino yangiliklari</title><meta name="description" content="Seven-round quiz collections with three private answer attempts, actor media galleries and interactive embedded media, friend lobby and store."><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 
 /* v7 media embeds: YouTube and Spotify stay inside the question card */
 .quiz-media-item.media-embed iframe{display:block;width:100%;min-height:280px;border:0;border-radius:14px;background:#100d19}
@@ -2372,7 +2372,7 @@ document.addEventListener('click',function(e){
   case 'quickmode':S.theme.mode=resolveMode()==='dark'?'light':'dark';sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
   case 'fx':S.theme.fx=!!el.checked;sv('theme',S.theme);renderScene();break;
   case 'preset':S.theme.preset=v;S.theme.custom=false;sv('theme',S.theme);applyTheme();renderMain();break;
-  case 'lang':S.lang=v;sv('lang',v);render();break;
+  case 'lang':S.lang=v;sv('lang',v);try{if(/^\/(uz|ru|en)(\/|$)/.test(location.pathname))history.replaceState(null,'','/'+v+'/'+location.hash)}catch(e){}document.documentElement.lang=v;render();break;
   case 'openlogin':openLogin();break;
   case 'forgotpassword':{if(FB_ON){S.auth.mode='forgot';renderModal();break}closeModal();var tg=telegramAppUrl('Hello, I need help recovering my KinoQuiz password.');window.location.href=tg;setTimeout(function(){window.open('https://t.me/'+supportHandle(S.bot||SUPPORT_USER),'_blank','noopener')},900);break;}
 
@@ -3155,6 +3155,7 @@ function kqNewsShowcase(){
  return '<section class="dash-news card kq-showcase"><div class="section-top"><div><span class="eyebrow">'+L('SO‘NGGI','ПОСЛЕДНЕЕ','LATEST')+'</span><h2>'+L('Kino va sport yangiliklari','Новости кино и спорта','Movie and sports news')+'</h2></div><button class="btn sm" data-a="go" data-v="news">'+L('Barcha yangiliklar','Все новости','All news')+'</button></div>'+kqNewsTabs()+body+'</section>';
 }
 
+if(window.KQ_SEO&&['uz','ru','en'].indexOf(KQ_SEO.lang)>-1){S.lang=KQ_SEO.lang;document.documentElement.lang=S.lang}   /* arriving on /ru/ shows Russian */
 var h0=location.hash.slice(1);if(h0==='theme')h0='profile';if(VIEWS_LIST.indexOf(h0)>-1)S.view=h0;
 render();
 })();

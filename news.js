@@ -72,7 +72,7 @@ export function setupNews({ app, db, needUser, wrap, allow, provider, key, model
   const KEEP_DAYS = Math.max(3, Number(env.NEWS_KEEP_DAYS || 30));
   const ENABLED = env.NEWS_ENABLED !== '0';
 
-  let running = false, status = { lastRun: 0, running: false, sources: [] };
+  let running = false, status = { lastRun: 0, running: false, sources: [] }, aiErr = '';
 
   /* ---------- AI (same provider/key as the Telegram bot) ---------- */
   async function callAI(system, user) {
@@ -125,6 +125,24 @@ Rules:
     return res;
   }
 
+  /* stories saved in English while the AI was unavailable get their Uzbek / Russian / English versions later */
+  async function retranslate() {
+    if (!key) return;
+    const docs = (await db.collection('news').where('raw', '==', true).limit(16).get()).docs;
+    for (let i = 0; i < docs.length; i += 4) {
+      const part = docs.slice(i, i + 4), res = await translate(part.map(d => ({ title: d.data().title, about: d.data().about })));
+      aiErr = '';
+      const wb = db.batch();
+      part.forEach((d, j) => {
+        const r = res.get(j); if (!r) return;
+        if (r.skip) return wb.delete(d.ref);
+        const keepCat = ['marvel', 'dc', 'football', 'f1'].includes(d.data().cat);
+        wb.update(d.ref, { tr: r.tr, title: r.tr.en.title, about: r.tr.en.about, raw: false, ...(keepCat ? {} : { cat: r.cat }) });
+      });
+      await wb.commit();
+    }
+  }
+
   /* ---------- feeds ---------- */
   async function getFeed(f) {
     const r = await fetch(f.url, {
@@ -150,23 +168,24 @@ Rules:
         const st = { name: f.name, site: f.site, ok: false, added: 0, at: Date.now() };
         sources.push(st);
         try {
-          if (!key) throw new Error('AI key is not set (ANTHROPIC_API_KEY / OPENAI_API_KEY)');
+          if (!key) aiErr = 'AI key is not set (ANTHROPIC_API_KEY / OPENAI_API_KEY): stories are shown in English until it is added';
           const fresh = (await getFeed(f)).filter(x => x.date >= cutoff && !seen.has(idOf(x.url)))
             .sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_PER_SOURCE);
           let failed = '';
           for (let i = 0; i < fresh.length; i += 4) {
             const batch = fresh.slice(i, i + 4);
-            let res;
-            try { res = await translate(batch); } catch (e) { failed = String(e.message || e).slice(0, 90); continue; }
+            let res = null;                                    // null = no AI available -> publish the English original now, translate later
+            if (key) { try { res = await translate(batch); aiErr = ''; } catch (e) { failed = aiErr = String(e.message || e).slice(0, 120); } }
             const wb = db.batch();
             batch.forEach((x, j) => {
-              const r = res.get(j), id = idOf(x.url);
-              if (!r) return;                                   // not translated -> tried again next time
+              const id = idOf(x.url);
+              const r = res ? res.get(j) : { cat: f.cat || 'premieres', raw: true, tr: { en: { title: x.title.slice(0, 200), about: x.about.slice(0, 400) } } };
+              if (!r) return;                                   // AI skipped it -> tried again next time
               seen.add(id);
               if (r.skip) return;
               wb.set(db.collection('news').doc(id), {
                 cat: f.cat || r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.url,
-                sample: false, auto: true, tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
+                sample: false, auto: true, raw: !!r.raw, tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
               });
               st.added++;
             });
@@ -177,6 +196,7 @@ Rules:
         } catch (e) { st.error = String(e.message || e).slice(0, 90); }
         console.log(`news: ${f.name} -> ${st.ok ? 'ok' : 'FAILED'} (+${st.added})${st.error ? ' ' + st.error : ''}`);
       }
+      await retranslate().catch(e => { aiErr = String(e.message || e).slice(0, 120); });
       // forget very old ids, drop old automatic stories
       await db.doc('newsMeta/seen').set({ ids: [...seen].slice(-1500), at: Date.now() });
       const old = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => String(d.data().date || '') < cutoff);
@@ -196,7 +216,7 @@ Rules:
   // Public: which sources are connected (used by the "News sources" box on the site).
   app.get('/api/news/status', wrap(async (_, res) => {
     if (!status.lastRun && !running) { const d = (await db.doc('newsMeta/status').get()).data(); if (d) status = d; }
-    res.json({ enabled: ENABLED, ai: !!key, every: REFRESH_MIN, ...status, running });
+    res.json({ enabled: ENABLED, ai: !!key, aiError: aiErr, every: REFRESH_MIN, ...status, running });
   }));
   // Admins and owners: "Refresh now" button.
   app.post('/api/news/refresh', needUser, wrap(async (req, res) => {

@@ -1,3 +1,20 @@
+## SEO (v28)
+`seo.js` gives every language its own address and proper tags: `/uz/ /ru/ /en/` (the app, with title, description, canonical, hreflang, Open Graph, JSON-LD), content pages `/{lang}/kino-viktorina`, `marvel-quiz`, `dostlar-bilan-oynash`, `kino-yangiliklari` (+ one page per news story), `/sitemap.xml`, `/robots.txt`. `/` shows the Uzbek version.
+After deploying:
+1. Open https://search.google.com/search-console, add the property `https://kino-quizz.onrender.com`, verify it, then **Sitemaps -> add `sitemap.xml`**. Do the same in Bing Webmaster Tools and Yandex Webmaster.
+2. In Search Console use **URL inspection** on `/uz/` and `/uz/kino-viktorina` and press *Request indexing*.
+3. Share the new addresses (Telegram channel, social networks): links from other sites are what lifts the ranking.
+News story pages with a very short summary are marked `noindex` on purpose (thin content); they still work for readers.
+Adding Turkish later: add `tr` to `LANGS`/`HL`, the slugs, and the texts in `seo.js`, plus the translations in the app.
+
+## News: how to switch the translation on (v28)
+1. Create an API key at https://console.anthropic.com (Settings -> API keys) and add a few dollars of credit.
+2. Render -> your service -> Environment: set `ANTHROPIC_API_KEY` = the key, `AI_PROVIDER` = `anthropic`. Optional and cheaper: `NEWS_AI_MODEL` = `claude-haiku-5-5`.
+3. Save (Render restarts). After about 20 seconds the server fetches the feeds. Admins can also press **Refresh now** on the News page.
+Never paste the key into the code, the zip or a chat: only into Render's Environment page.
+Without a key the news page is no longer empty: stories appear in English (marked auto) and are translated automatically once the key works.
+The Render free plan sleeps when nobody visits; news refreshes when the server wakes up (and every hour while it is awake).
+
 # KinoQuiz v19
 
 ## Live quiz lobby (Play with friends)
