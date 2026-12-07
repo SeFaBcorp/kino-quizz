@@ -84,7 +84,7 @@
 .kq-ap-btn{flex:none;width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center}
 .kq-ap-mid{flex:1;min-width:0;display:grid;gap:8px}.kq-ap-seek{width:100%;accent-color:#fff}.kq-ap-time{font-size:.8rem;opacity:.8;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.kq-audio.playing .kq-eq i,.kq-eq.big i{animation:none}}
-</style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'violet');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','violet')}})()</script></head><body>
+</style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'avengers');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','avengers')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
 :root{
@@ -817,36 +817,20 @@ button,.btn,.nav,.chip,summary,label,select{touch-action:manipulation;-webkit-ta
 </style>
 <style id="kq17">
 /* ===== v17: ONE colour system (6 palettes x light/dark), readable everywhere, left drawer menu ===== */
-:root[data-mode="light"][data-preset="violet"]{--bg:#F3F0FC;--bg2:#E6DFFA;--surface:#FFFFFF;--raise:#F6F3FE;--ink:#1B1730;--muted:#5A5476;--line:#D9D1EE;--accent:#6544E8;--on-accent:#FFFFFF;--alt:#FF8CAE;--hero1:#1c1730;--hero2:#37265f;--hero3:#6544E8}
-:root[data-mode="dark"][data-preset="violet"]{--bg:#0E0C1B;--bg2:#19133A;--surface:#1A1730;--raise:#25204A;--ink:#F4F1FF;--muted:#B4ADD6;--line:#3A3361;--accent:#A18BFF;--on-accent:#14110A;--alt:#FF8CAE;--hero1:#1c1730;--hero2:#37265f;--hero3:#6544E8}
-:root[data-mode="light"][data-preset="sunset"]{--bg:#FFF3EA;--bg2:#FFDFCB;--surface:#FFFFFF;--raise:#FFF8F3;--ink:#2A1710;--muted:#6E4C40;--line:#F0D5C4;--accent:#CF4A1F;--on-accent:#FFFFFF;--alt:#FFC15A;--hero1:#2b1218;--hero2:#7a2a2e;--hero3:#bf431c}
-:root[data-mode="dark"][data-preset="sunset"]{--bg:#17090A;--bg2:#321410;--surface:#261412;--raise:#341D19;--ink:#FFF1EA;--muted:#D9B3A5;--line:#4D2C26;--accent:#FF8A5C;--on-accent:#14110A;--alt:#FFC15A;--hero1:#2b1218;--hero2:#7a2a2e;--hero3:#bf431c}
-:root[data-mode="light"][data-preset="ocean"]{--bg:#EBF6FA;--bg2:#D3EBF3;--surface:#FFFFFF;--raise:#F3FAFC;--ink:#0F2330;--muted:#46606E;--line:#CBE1EA;--accent:#0A7C9E;--on-accent:#FFFFFF;--alt:#7C8CFF;--hero1:#08202c;--hero2:#0c4a63;--hero3:#0b6f8c}
-:root[data-mode="dark"][data-preset="ocean"]{--bg:#06141C;--bg2:#0A2A38;--surface:#0E212C;--raise:#153241;--ink:#EAF8FD;--muted:#9FC3D1;--line:#1F4152;--accent:#35C6EA;--on-accent:#14110A;--alt:#7C8CFF;--hero1:#08202c;--hero2:#0c4a63;--hero3:#0b6f8c}
-:root[data-mode="light"][data-preset="emerald"]{--bg:#EDF7F1;--bg2:#D5EDDF;--surface:#FFFFFF;--raise:#F4FBF7;--ink:#10261C;--muted:#44604F;--line:#CDE3D6;--accent:#0C7A53;--on-accent:#FFFFFF;--alt:#FFD36A;--hero1:#0a2219;--hero2:#14513b;--hero3:#0f7050}
-:root[data-mode="dark"][data-preset="emerald"]{--bg:#07150F;--bg2:#0C2B1F;--surface:#0F211A;--raise:#17352A;--ink:#EBFAF2;--muted:#A2C8B5;--line:#214536;--accent:#3FD59B;--on-accent:#14110A;--alt:#FFD36A;--hero1:#0a2219;--hero2:#14513b;--hero3:#0f7050}
-:root[data-mode="light"][data-preset="rose"]{--bg:#FDF0F5;--bg2:#F9D9E6;--surface:#FFFFFF;--raise:#FFF7FA;--ink:#2A1020;--muted:#70465B;--line:#F0D0DE;--accent:#C02760;--on-accent:#FFFFFF;--alt:#FFB46B;--hero1:#2a1020;--hero2:#7a2347;--hero3:#b02359}
-:root[data-mode="dark"][data-preset="rose"]{--bg:#170812;--bg2:#331227;--surface:#26111E;--raise:#361A2B;--ink:#FFEFF6;--muted:#DDB0C6;--line:#512A41;--accent:#FF7BAE;--on-accent:#14110A;--alt:#FFB46B;--hero1:#2a1020;--hero2:#7a2347;--hero3:#b02359}
-:root[data-mode="light"][data-preset="gold"]{--bg:#FBF5E6;--bg2:#F2E4BC;--surface:#FFFFFF;--raise:#FFFBF0;--ink:#25190A;--muted:#69552F;--line:#E8D9AE;--accent:#9A6400;--on-accent:#FFFFFF;--alt:#FF9A6B;--hero1:#20180a;--hero2:#5a4012;--hero3:#8f5c00}
-:root[data-mode="dark"][data-preset="gold"]{--bg:#100D06;--bg2:#262008;--surface:#1B1709;--raise:#2A2410;--ink:#FFF7E2;--muted:#CDBB8C;--line:#443A18;--accent:#F2B93B;--on-accent:#14110A;--alt:#FF9A6B;--hero1:#20180a;--hero2:#5a4012;--hero3:#8f5c00}
-:root[data-mode="light"][data-preset="darkside"]{--bg:#F8EEEE;--bg2:#F0D6D6;--surface:#FFFFFF;--raise:#FDF5F5;--ink:#220808;--muted:#6B4444;--line:#E8CACA;--accent:#B30F1E;--on-accent:#FFFFFF;--alt:#ff5a3c;--hero1:#0a0204;--hero2:#4a0610;--hero3:#c4101f}
-:root[data-mode="dark"][data-preset="darkside"]{--bg:#070405;--bg2:#1d0709;--surface:#130a0c;--raise:#241013;--ink:#FFECEC;--muted:#C9A0A0;--line:#4a1a1f;--accent:#FF3B4E;--on-accent:#14060A;--alt:#ff5a3c;--hero1:#0a0204;--hero2:#4a0610;--hero3:#c4101f}
 :root[data-mode="light"][data-preset="webslinger"]{--bg:#F2F4FC;--bg2:#DDE3F7;--surface:#FFFFFF;--raise:#F7F8FE;--ink:#0E1430;--muted:#4B5478;--line:#D3D9F0;--accent:#C8101E;--on-accent:#FFFFFF;--alt:#3b6bff;--hero1:#0b1030;--hero2:#1c2a7a;--hero3:#d0121f}
 :root[data-mode="dark"][data-preset="webslinger"]{--bg:#070A18;--bg2:#10173a;--surface:#0E1228;--raise:#182049;--ink:#F1F4FF;--muted:#A9B3DD;--line:#2A3470;--accent:#FF3D4D;--on-accent:#14060A;--alt:#3b6bff;--hero1:#0b1030;--hero2:#1c2a7a;--hero3:#d0121f}
 :root[data-mode="light"][data-preset="doomsday"]{--bg:#EDF5F0;--bg2:#D5E6DB;--surface:#FFFFFF;--raise:#F4FAF6;--ink:#0A1A12;--muted:#41584C;--line:#C9DDD1;--accent:#1F7A45;--on-accent:#FFFFFF;--alt:#c8d0cc;--hero1:#04100a;--hero2:#0e3b24;--hero3:#2f8f55}
 :root[data-mode="dark"][data-preset="doomsday"]{--bg:#050a07;--bg2:#0b1f15;--surface:#0b1510;--raise:#14261c;--ink:#E8F6EE;--muted:#9DBBAA;--line:#1f4331;--accent:#4ADE80;--on-accent:#07140C;--alt:#c8d0cc;--hero1:#04100a;--hero2:#0e3b24;--hero3:#2f8f55}
+:root[data-mode="light"][data-preset="blackpanther"]{--bg:#F1EEF7;--bg2:#E0D9EE;--surface:#FFFFFF;--raise:#F6F3FB;--ink:#120B22;--muted:#51476D;--line:#D5CCE6;--accent:#5B2A9E;--on-accent:#FFFFFF;--alt:#9aa3b5;--hero1:#050308;--hero2:#2a1450;--hero3:#7c3aed}
+:root[data-mode="dark"][data-preset="blackpanther"]{--bg:#05030a;--bg2:#120a24;--surface:#0c0816;--raise:#181030;--ink:#F1ECFF;--muted:#A99DC8;--line:#2f2150;--accent:#B388FF;--on-accent:#0d0618;--alt:#c0c8d8;--hero1:#050308;--hero2:#2a1450;--hero3:#7c3aed}
+:root[data-mode="light"][data-preset="starlord"]{--bg:#FBF1EE;--bg2:#F1DCE0;--surface:#FFFFFF;--raise:#FFF7F4;--ink:#240F2E;--muted:#6A4C70;--line:#EBD3D6;--accent:#C8321F;--on-accent:#FFFFFF;--alt:#2aa6c9;--hero1:#14082e;--hero2:#5b1f7a;--hero3:#e8553a}
+:root[data-mode="dark"][data-preset="starlord"]{--bg:#0b0618;--bg2:#1c0d33;--surface:#130a26;--raise:#22113f;--ink:#FFF0EA;--muted:#C9B0CF;--line:#3f2160;--accent:#FF6B4A;--on-accent:#1a0708;--alt:#4fd0f0;--hero1:#14082e;--hero2:#5b1f7a;--hero3:#e8553a}
+:root[data-mode="light"][data-preset="deadpool"]{--bg:#F8EEEE;--bg2:#EFD5D7;--surface:#FFFFFF;--raise:#FDF5F5;--ink:#1A0709;--muted:#6B4549;--line:#E8CDCF;--accent:#C4101F;--on-accent:#FFFFFF;--alt:#2b2b30;--hero1:#0a0203;--hero2:#5c0a12;--hero3:#d0121f}
+:root[data-mode="dark"][data-preset="deadpool"]{--bg:#0a0304;--bg2:#1e060a;--surface:#13080a;--raise:#220c10;--ink:#FFEDEE;--muted:#C9A3A7;--line:#4a1218;--accent:#FF2A3A;--on-accent:#150204;--alt:#e8e8ee;--hero1:#0a0203;--hero2:#5c0a12;--hero3:#d0121f}
+:root[data-mode="light"][data-preset="ragnarok"]{--bg:#EEF3FC;--bg2:#DAE3F6;--surface:#FFFFFF;--raise:#F5F8FE;--ink:#0B1230;--muted:#47547E;--line:#D0DAF0;--accent:#0A6FC2;--on-accent:#FFFFFF;--alt:#E86A0C;--hero1:#060a1c;--hero2:#17307a;--hero3:#ff7a1a}
+:root[data-mode="dark"][data-preset="ragnarok"]{--bg:#050818;--bg2:#0d1540;--surface:#0a1030;--raise:#141e52;--ink:#EEF4FF;--muted:#A3B3E0;--line:#243376;--accent:#4FC3FF;--on-accent:#04101c;--alt:#FF8A1F;--hero1:#060a1c;--hero2:#17307a;--hero3:#ff7a1a}
 :root[data-mode="light"][data-preset="avengers"]{--bg:#F5F3EE;--bg2:#E9E3D2;--surface:#FFFFFF;--raise:#FAF8F3;--ink:#1A1A22;--muted:#5A5546;--line:#E0D8C2;--accent:#A6171F;--on-accent:#FFFFFF;--alt:#4aa3ff;--hero1:#10131f;--hero2:#7a1520;--hero3:#c9a227}
 :root[data-mode="dark"][data-preset="avengers"]{--bg:#0a0c14;--bg2:#1a1424;--surface:#12141f;--raise:#1d2030;--ink:#F6F3E8;--muted:#BDB59A;--line:#38354a;--accent:#F0C43C;--on-accent:#14110A;--alt:#4aa3ff;--hero1:#10131f;--hero2:#7a1520;--hero3:#c9a227}
-:root[data-mode="light"][data-preset="darkknight"]{--bg:#F4F3EE;--bg2:#E6E4D8;--surface:#FFFFFF;--raise:#FAF9F5;--ink:#141414;--muted:#55534A;--line:#DCD9C8;--accent:#B58900;--on-accent:#FFFFFF;--alt:#8a8fa3;--hero1:#050505;--hero2:#1f1f26;--hero3:#f2c200}
-:root[data-mode="dark"][data-preset="darkknight"]{--bg:#050506;--bg2:#121216;--surface:#0d0d10;--raise:#1a1a20;--ink:#F3F1E6;--muted:#A9A79A;--line:#2d2d36;--accent:#FFD21F;--on-accent:#14110A;--alt:#8a8fa3;--hero1:#050505;--hero2:#1f1f26;--hero3:#f2c200}
-:root[data-mode="light"][data-preset="steel"]{--bg:#EEF3FC;--bg2:#D7E3F7;--surface:#FFFFFF;--raise:#F5F8FE;--ink:#0B1840;--muted:#455483;--line:#CBD9F1;--accent:#1D4FBF;--on-accent:#FFFFFF;--alt:#ffd23f;--hero1:#0a1a4a;--hero2:#1f4fbf;--hero3:#d71f2a}
-:root[data-mode="dark"][data-preset="steel"]{--bg:#060f2a;--bg2:#0d2160;--surface:#0b1a45;--raise:#142a6e;--ink:#EEF3FF;--muted:#A9BBE6;--line:#25418f;--accent:#FFD23F;--on-accent:#14110A;--alt:#ffd23f;--hero1:#0a1a4a;--hero2:#1f4fbf;--hero3:#d71f2a}
-:root[data-mode="light"][data-preset="wizard"]{--bg:#FBF3EA;--bg2:#F1DEC8;--surface:#FFFFFF;--raise:#FEF8F1;--ink:#2A0F12;--muted:#6B4A3D;--line:#E8D3BA;--accent:#8A1626;--on-accent:#FFFFFF;--alt:#2f6b4a;--hero1:#1a0709;--hero2:#5c1220;--hero3:#c9a24b}
-:root[data-mode="dark"][data-preset="wizard"]{--bg:#12060a;--bg2:#2a0c14;--surface:#1d0a10;--raise:#2e1119;--ink:#FDF1E0;--muted:#D2B79A;--line:#4d2230;--accent:#E3B95A;--on-accent:#14110A;--alt:#2f6b4a;--hero1:#1a0709;--hero2:#5c1220;--hero3:#c9a24b}
-:root[data-mode="light"][data-preset="throne"]{--bg:#F0F3F5;--bg2:#DCE3E8;--surface:#FFFFFF;--raise:#F6F8F9;--ink:#10171C;--muted:#4A5963;--line:#D0D9DF;--accent:#3C6E8F;--on-accent:#FFFFFF;--alt:#e0561b;--hero1:#0c1116;--hero2:#2b3944;--hero3:#8fb8d6}
-:root[data-mode="dark"][data-preset="throne"]{--bg:#080b0e;--bg2:#131b21;--surface:#0f151a;--raise:#1a242c;--ink:#EAF1F5;--muted:#9FB0BB;--line:#2a3944;--accent:#8FC1E3;--on-accent:#0A1218;--alt:#e0561b;--hero1:#0c1116;--hero2:#2b3944;--hero3:#8fb8d6}
-:root[data-mode="light"][data-preset="middleearth"]{--bg:#F3F5E8;--bg2:#E4E8CC;--surface:#FFFFFF;--raise:#F8FAEF;--ink:#1A2010;--muted:#576044;--line:#D9DEBB;--accent:#8A6A00;--on-accent:#FFFFFF;--alt:#6bbf6a;--hero1:#0d1a10;--hero2:#3a2f0e;--hero3:#d4a017}
-:root[data-mode="dark"][data-preset="middleearth"]{--bg:#070c07;--bg2:#17210f;--surface:#0f170d;--raise:#1c2916;--ink:#F4F2DC;--muted:#B5B793;--line:#35401f;--accent:#E8BE3A;--on-accent:#14110A;--alt:#6bbf6a;--hero1:#0d1a10;--hero2:#3a2f0e;--hero3:#d4a017}
 :root[data-mode="light"]{--ok:#0B7A4F;--bad:#C0283F;--ok-bg:#E3F6EC;--ok-fg:#0F6B45;--bad-bg:#FDEBEE;--bad-fg:#A3203A;--warn-bg:#FFF3D6;--warn-fg:#6F4A00;--info-bg:#E6EEFC;--info-fg:#1F4EA3;--accent-ink:color-mix(in srgb,var(--accent) 75%,var(--ink));--shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 30px color-mix(in srgb,var(--accent) 10%,transparent);color-scheme:light}
 :root[data-mode="dark"]{--ok:#4FD1A0;--bad:#FF8C9E;--ok-bg:#12382B;--ok-fg:#9BE8C6;--bad-bg:#43202B;--bad-fg:#FFC2CD;--warn-bg:#44351A;--warn-fg:#FFE2A0;--info-bg:#18305A;--info-fg:#B5CDFF;--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--ink));--shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 34px rgba(0,0,0,.4);color-scheme:dark}
 :root{--tint:color-mix(in srgb,var(--accent) 13%,var(--surface));--edge:color-mix(in srgb,var(--ink) 24%,var(--surface))}
@@ -1110,17 +1094,20 @@ html[data-mode="light"] #scene .sc-bg::after{background:linear-gradient(rgba(237
 
 /* v20: per-theme display fonts (Cyrillic/Uzbek letters a font lacks fall back to the default) */
 html[data-preset="doomsday"]{--font-display:'Black Ops One',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="darkside"]{--font-display:'Orbitron',ui-rounded,system-ui,sans-serif;font-synthesis:none}
 html[data-preset="webslinger"]{--font-display:'Bangers',ui-rounded,system-ui,sans-serif;font-synthesis:none}
 html[data-preset="avengers"]{--font-display:'Russo One',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="darkknight"]{--font-display:'Bebas Neue',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="steel"]{--font-display:'Anton',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="wizard"]{--font-display:'Cinzel Decorative',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="throne"]{--font-display:'Marcellus',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="middleearth"]{--font-display:'Uncial Antiqua',ui-rounded,system-ui,sans-serif;font-synthesis:none}
-html[data-preset="gold"]{--font-display:'Limelight',ui-rounded,system-ui,sans-serif;font-synthesis:none}
 html[data-preset="webslinger"] h1,html[data-preset="webslinger"] h2{letter-spacing:.03em}
-html[data-preset="darkside"] h1,html[data-preset="darkside"] h2{letter-spacing:.04em}
+html[data-preset="blackpanther"]{--font-display:'Staatliches',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="starlord"]{--font-display:'Righteous',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="blackpanther"] h1,html[data-preset="blackpanther"] h2{letter-spacing:.05em}
+html[data-preset="starlord"] h1,html[data-preset="starlord"] h2{letter-spacing:.02em}
+html[data-preset="deadpool"]{--font-display:'Permanent Marker',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+html[data-preset="ragnarok"]{--font-display:'Audiowide',ui-rounded,system-ui,sans-serif;font-synthesis:none}
+#scene .sc-flash.blue{background:radial-gradient(ellipse at 70% 20%,rgba(120,200,255,.55),transparent 65%);animation-duration:4.8s}
+#scene .sc-grid{position:absolute;left:0;right:0;bottom:0;width:100%;height:38vh;opacity:.55}
+#scene .sc-slash{position:absolute;inset:0;width:100%;height:100%}
+#scene .sc-slash path{stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;filter:drop-shadow(0 0 8px #ff2a3a);stroke-dasharray:1400;stroke-dashoffset:1400;animation:sc-slash 5.5s ease-out infinite}
+@keyframes sc-slash{0%,70%{stroke-dashoffset:1400;opacity:0}72%{opacity:1}80%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 #scene .sc-x{position:absolute;inset:0;width:100%;height:100%}
 #scene .sc-ship{position:absolute;left:-30vmin;top:12vh;width:min(46vmin,420px);animation:sc-cruise 70s linear infinite}
 @keyframes sc-cruise{0%{transform:translateX(0)}100%{transform:translateX(calc(100vw + 70vmin))}}
@@ -1136,18 +1123,14 @@ html[data-preset="darkside"] h1,html[data-preset="darkside"] h2{letter-spacing:.
 
 /* v20b: body font per theme too, and every control follows it */
 html[data-preset="doomsday"]{--font-body:'Play',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="darkside"]{--font-body:'Exo 2',ui-sans-serif,system-ui,sans-serif}
 html[data-preset="webslinger"]{--font-body:'Comfortaa',ui-sans-serif,system-ui,sans-serif}
 html[data-preset="avengers"]{--font-body:'Roboto Condensed',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="darkknight"]{--font-body:'Oswald',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="steel"]{--font-body:'Fira Sans Condensed',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="wizard"]{--font-body:'Philosopher',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="throne"]{--font-body:'Cormorant Garamond',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="middleearth"]{--font-body:'EB Garamond',ui-sans-serif,system-ui,sans-serif}
-html[data-preset="gold"]{--font-body:'Playfair Display',ui-sans-serif,system-ui,sans-serif}
+html[data-preset="blackpanther"]{--font-body:'Rajdhani',ui-sans-serif,system-ui,sans-serif}
+html[data-preset="starlord"]{--font-body:'Quicksand',ui-sans-serif,system-ui,sans-serif}
+html[data-preset="deadpool"]{--font-body:'Rubik',ui-sans-serif,system-ui,sans-serif}
+html[data-preset="ragnarok"]{--font-body:'Exo 2',ui-sans-serif,system-ui,sans-serif}
 html[data-preset] body,html[data-preset] button,html[data-preset] input,html[data-preset] select,html[data-preset] textarea,html[data-preset] .btn,html[data-preset] h3{font-family:var(--font-body)}
 html[data-preset] h1,html[data-preset] h2,html[data-preset] .brand-text,html[data-preset] .rail-brand,html[data-preset] .rail-top,html[data-preset] .eyebrow,html[data-preset] .lbl-up{font-family:var(--font-display)}
-html[data-preset="violet"] body,html[data-preset="sunset"] body,html[data-preset="ocean"] body,html[data-preset="emerald"] body,html[data-preset="rose"] body{font-family:var(--font-body)}
 #scene .sc-met{position:absolute;top:-10vh;width:3px;height:16vmin;border-radius:3px;background:linear-gradient(#fff,#ffb84a 40%,rgba(255,80,20,0));transform:rotate(25deg);filter:drop-shadow(0 0 8px #ff7a1a);animation:sc-met 6s linear infinite;opacity:0}
 @keyframes sc-met{0%{transform:translate(0,0) rotate(25deg);opacity:0}8%{opacity:1}60%{opacity:1}100%{transform:translate(-55vw,115vh) rotate(25deg);opacity:0}}
 #scene .sc-flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(120,255,170,.45),transparent 65%);opacity:0;animation:sc-flash 6.5s infinite}
@@ -1435,7 +1418,7 @@ var SEED_COLS=[]; // No preloaded questions or collections; admins create all qu
 var ADMIN={u:'admin'};
 var SWATCH=['#7657F6','#F0646A','#12A99A','#2878E8','#E39A2F','#D94F9D','#253B70'];
 var DEFAULT_ACCENT='#7657F6';
-var PRESETS={violet:{name:'Cinema Violet',hero:['#1c1730','#37265f','#6544E8'],light:{bg:'#F3F0FC',surface:'#FFFFFF',ink:'#1B1730',accent:'#6544E8'},dark:{bg:'#0E0C1B',surface:'#1A1730',ink:'#F4F1FF',accent:'#A18BFF'}},sunset:{name:'Sunset Premiere',hero:['#2b1218','#7a2a2e','#bf431c'],light:{bg:'#FFF3EA',surface:'#FFFFFF',ink:'#2A1710',accent:'#CF4A1F'},dark:{bg:'#17090A',surface:'#261412',ink:'#FFF1EA',accent:'#FF8A5C'}},ocean:{name:'Ocean Noir',hero:['#08202c','#0c4a63','#0b6f8c'],light:{bg:'#EBF6FA',surface:'#FFFFFF',ink:'#0F2330',accent:'#0A7C9E'},dark:{bg:'#06141C',surface:'#0E212C',ink:'#EAF8FD',accent:'#35C6EA'}},emerald:{name:'Emerald Reel',hero:['#0a2219','#14513b','#0f7050'],light:{bg:'#EDF7F1',surface:'#FFFFFF',ink:'#10261C',accent:'#0C7A53'},dark:{bg:'#07150F',surface:'#0F211A',ink:'#EBFAF2',accent:'#3FD59B'}},rose:{name:'Rose Velvet',hero:['#2a1020','#7a2347','#b02359'],light:{bg:'#FDF0F5',surface:'#FFFFFF',ink:'#2A1020',accent:'#C02760'},dark:{bg:'#170812',surface:'#26111E',ink:'#FFEFF6',accent:'#FF7BAE'}},gold:{name:'Golden Oscar',hero:['#20180a','#5a4012','#8f5c00'],light:{bg:'#FBF5E6',surface:'#FFFFFF',ink:'#25190A',accent:'#9A6400'},dark:{bg:'#100D06',surface:'#1B1709',ink:'#FFF7E2',accent:'#F2B93B'}},darkside:{name:'Dark Side · Sith',hero:['#0a0204','#4a0610','#c4101f'],light:{bg:'#F8EEEE',surface:'#FFFFFF',ink:'#220808',accent:'#B30F1E'},dark:{bg:'#070405',surface:'#130a0c',ink:'#FFECEC',accent:'#FF3B4E'}},webslinger:{name:'Web Slinger · Spider',hero:['#0b1030','#1c2a7a','#d0121f'],light:{bg:'#F2F4FC',surface:'#FFFFFF',ink:'#0E1430',accent:'#C8101E'},dark:{bg:'#070A18',surface:'#0E1228',ink:'#F1F4FF',accent:'#FF3D4D'}},doomsday:{name:'Doomsday · Doom',hero:['#04100a','#0e3b24','#2f8f55'],light:{bg:'#EDF5F0',surface:'#FFFFFF',ink:'#0A1A12',accent:'#1F7A45'},dark:{bg:'#050a07',surface:'#0b1510',ink:'#E8F6EE',accent:'#4ADE80'}},avengers:{name:'Heroes Assemble',hero:['#10131f','#7a1520','#c9a227'],light:{bg:'#F5F3EE',surface:'#FFFFFF',ink:'#1A1A22',accent:'#A6171F'},dark:{bg:'#0a0c14',surface:'#12141f',ink:'#F6F3E8',accent:'#F0C43C'}},darkknight:{name:'Dark Knight · Gotham',hero:['#050505','#1f1f26','#f2c200'],light:{bg:'#F4F3EE',surface:'#FFFFFF',ink:'#141414',accent:'#B58900'},dark:{bg:'#050506',surface:'#0d0d10',ink:'#F3F1E6',accent:'#FFD21F'}},steel:{name:'Man of Steel',hero:['#0a1a4a','#1f4fbf','#d71f2a'],light:{bg:'#EEF3FC',surface:'#FFFFFF',ink:'#0B1840',accent:'#1D4FBF'},dark:{bg:'#060f2a',surface:'#0b1a45',ink:'#EEF3FF',accent:'#FFD23F'}},wizard:{name:'Wizard School',hero:['#1a0709','#5c1220','#c9a24b'],light:{bg:'#FBF3EA',surface:'#FFFFFF',ink:'#2A0F12',accent:'#8A1626'},dark:{bg:'#12060a',surface:'#1d0a10',ink:'#FDF1E0',accent:'#E3B95A'}},throne:{name:'Iron Throne',hero:['#0c1116','#2b3944','#8fb8d6'],light:{bg:'#F0F3F5',surface:'#FFFFFF',ink:'#10171C',accent:'#3C6E8F'},dark:{bg:'#080b0e',surface:'#0f151a',ink:'#EAF1F5',accent:'#8FC1E3'}},middleearth:{name:'Middle-earth Gold',hero:['#0d1a10','#3a2f0e','#d4a017'],light:{bg:'#F3F5E8',surface:'#FFFFFF',ink:'#1A2010',accent:'#8A6A00'},dark:{bg:'#070c07',surface:'#0f170d',ink:'#F4F2DC',accent:'#E8BE3A'}}};
+var PRESETS={avengers:{name:'Heroes Assemble',hero:['#10131f','#7a1520','#c9a227'],light:{bg:'#F5F3EE',surface:'#FFFFFF',ink:'#1A1A22',accent:'#A6171F'},dark:{bg:'#0a0c14',surface:'#12141f',ink:'#F6F3E8',accent:'#F0C43C'}},webslinger:{name:'Web Slinger · Spider',hero:['#0b1030','#1c2a7a','#d0121f'],light:{bg:'#F2F4FC',surface:'#FFFFFF',ink:'#0E1430',accent:'#C8101E'},dark:{bg:'#070A18',surface:'#0E1228',ink:'#F1F4FF',accent:'#FF3D4D'}},doomsday:{name:'Doomsday · Doom',hero:['#04100a','#0e3b24','#2f8f55'],light:{bg:'#EDF5F0',surface:'#FFFFFF',ink:'#0A1A12',accent:'#1F7A45'},dark:{bg:'#050a07',surface:'#0b1510',ink:'#E8F6EE',accent:'#4ADE80'}},blackpanther:{name:'Black Panther · Wakanda',hero:['#050308','#2a1450','#7c3aed'],light:{bg:'#F1EEF7',surface:'#FFFFFF',ink:'#120B22',accent:'#5B2A9E'},dark:{bg:'#05030a',surface:'#0c0816',ink:'#F1ECFF',accent:'#B388FF'}},starlord:{name:'Guardians of the Galaxy',hero:['#14082e','#5b1f7a','#e8553a'],light:{bg:'#FBF1EE',surface:'#FFFFFF',ink:'#240F2E',accent:'#C8321F'},dark:{bg:'#0b0618',surface:'#130a26',ink:'#FFF0EA',accent:'#FF6B4A'}},deadpool:{name:'Deadpool · Merc',hero:['#0a0203','#5c0a12','#d0121f'],light:{bg:'#F8EEEE',surface:'#FFFFFF',ink:'#1A0709',accent:'#C4101F'},dark:{bg:'#0a0304',surface:'#13080a',ink:'#FFEDEE',accent:'#FF2A3A'}},ragnarok:{name:'Thor: Ragnarok',hero:['#060a1c','#17307a','#ff7a1a'],light:{bg:'#EEF3FC',surface:'#FFFFFF',ink:'#0B1230',accent:'#0A6FC2'},dark:{bg:'#050818',surface:'#0a1030',ink:'#EEF4FF',accent:'#4FC3FF'}}};
 
 /* ---------- state ---------- */
 var S={
@@ -1444,7 +1427,7 @@ var S={
  news:ld('news',SEED_NEWS), cols:ld('cols',[]), qs:ld('qs',[]),
  purchased:ld('purchased',{}), scores:ld('scores',{}), ranks:ld('ranks',[]), bot:ld('bot',''),
  friends:ld('friends',[]), lobbyPlayers:ld('lobbyPlayers',[]), products:ld('products',[]), cart:ld('cart',[]), orders:ld('orders',[]),
- theme:ld('theme',{mode:'system',preset:'violet',accent:DEFAULT_ACCENT,custom:false}),
+ theme:ld('theme',{mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false}),
  profiles:ld('profiles',{}), tg:null, tgCode:null, forcePw:false,
  auth:{mode:'signin'}
 };
@@ -1453,10 +1436,10 @@ if(['uz','en','ru'].indexOf(S.lang)<0)S.lang='uz';
 ['news','cols','qs','ranks','friends','lobbyPlayers','products','cart','orders'].forEach(function(k){if(!Array.isArray(S[k]))S[k]=[]});
 ['purchased','scores'].forEach(function(k){if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k]))S[k]={}});
 if(!S.profiles||typeof S.profiles!=='object'||Array.isArray(S.profiles))S.profiles={};
-if(!S.theme||typeof S.theme!=='object')S.theme={mode:'system',preset:'violet',accent:DEFAULT_ACCENT,custom:false};
+if(!S.theme||typeof S.theme!=='object')S.theme={mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false};
 if(['system','light','dark'].indexOf(S.theme.mode)<0)S.theme.mode='system';
 if(!/^#[0-9a-f]{6}$/i.test(S.theme.accent||''))S.theme.accent=DEFAULT_ACCENT;
-if(!PRESETS[S.theme.preset])S.theme.preset='violet';
+if(!PRESETS[S.theme.preset])S.theme.preset='avengers';
 S.theme.custom=S.theme.custom===true;
 if(!S.lobbyPlayers.length){S.lobbyPlayers=[S.session?S.session.name:(ld('playerName','Player 1')||'Player 1')];sv('lobbyPlayers',S.lobbyPlayers)}
 // One-time v3 migration: remove old multiple-choice collections and rankings. Admin creates fresh content in the new free-answer format.
@@ -1576,15 +1559,12 @@ function resolveMode(){var m=S.theme.mode;if(m==='light'||m==='dark')return m;tr
 /* ===== v18 theme scenes ===== */
 var SCENES={
  doomsday:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(74,222,128,.34),transparent 62%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(30,140,80,.28),transparent 70%)',city:'ruins',cc:'#04100a',ce:'#2f8f55',p:'#4ADE80',pk:'rise',n:26,emblem:'rift',bg:'doomsday'},
- darkside:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(255,40,60,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(160,10,25,.35),transparent 70%)',city:'spires',cc:'#050102',ce:'#c4101f',p:'#FF4A3C',pk:'rise',n:22,emblem:'eclipse'},
  webslinger:{glow:'radial-gradient(ellipse 60% 50% at 0% 0%,rgba(61,90,255,.3),transparent 60%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(255,61,77,.25),transparent 60%)',city:'towers',cc:'#070a1c',ce:'#3b6bff',p:'#FFFFFF',pk:'fall',n:14,emblem:'none'},
  avengers:{glow:'radial-gradient(ellipse 60% 50% at 80% 0%,rgba(240,196,60,.28),transparent 60%),radial-gradient(ellipse 70% 40% at 20% 100%,rgba(200,40,50,.25),transparent 65%)',city:'towers',cc:'#0a0c14',ce:'#F0C43C',p:'#F0C43C',pk:'rise',n:22,emblem:'burst'},
- darkknight:{glow:'radial-gradient(ellipse 50% 60% at 70% 100%,rgba(255,210,31,.2),transparent 65%)',city:'towers',cc:'#030304',ce:'#FFD21F',p:'#B9C2D8',pk:'rain',n:46,emblem:'beam'},
- steel:{glow:'radial-gradient(ellipse 60% 55% at 85% 0%,rgba(255,210,63,.3),transparent 60%),radial-gradient(ellipse 80% 40% at 30% 100%,rgba(215,31,42,.22),transparent 65%)',city:'towers',cc:'#050d2a',ce:'#4F86FF',p:'#FFE58A',pk:'twinkle',n:34,emblem:'sun'},
- wizard:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(227,185,90,.26),transparent 60%),radial-gradient(ellipse 80% 40% at 50% 100%,rgba(150,20,40,.3),transparent 70%)',city:'castle',cc:'#0c0407',ce:'#E3B95A',p:'#FFD97A',pk:'twinkle',n:36,emblem:'moon'},
- throne:{glow:'radial-gradient(ellipse 60% 55% at 20% 0%,rgba(143,193,227,.25),transparent 60%),radial-gradient(ellipse 80% 40% at 80% 100%,rgba(224,86,27,.2),transparent 65%)',city:'mountains',cc:'#05080b',ce:'#8FC1E3',p:'#EAF4FA',pk:'fall',n:40,emblem:'frost'},
- gold:{glow:'radial-gradient(ellipse 55% 60% at 50% 0%,rgba(255,214,102,.34),transparent 62%),radial-gradient(ellipse 90% 35% at 50% 100%,rgba(150,20,40,.38),transparent 70%)',city:'none',cc:'#000',ce:'#F2B93B',p:'#FFD97A',pk:'twinkle',n:44,emblem:'none'},
- middleearth:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(232,190,58,.25),transparent 60%),radial-gradient(ellipse 80% 40% at 30% 100%,rgba(60,140,70,.28),transparent 65%)',city:'hills',cc:'#050a05',ce:'#6bbf6a',p:'#E8D85A',pk:'twinkle',n:30,emblem:'ring'}
+ blackpanther:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(150,90,255,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(90,40,170,.34),transparent 70%)',city:'towers',cc:'#04020a',ce:'#B388FF',p:'#C9A7FF',pk:'rise',n:30,emblem:'claw'},
+ starlord:{glow:'radial-gradient(ellipse 60% 55% at 15% 10%,rgba(232,85,58,.30),transparent 62%),radial-gradient(ellipse 70% 50% at 90% 80%,rgba(120,50,190,.40),transparent 68%),radial-gradient(ellipse 50% 40% at 60% 40%,rgba(60,190,230,.14),transparent 70%)',city:'none',cc:'#000',ce:'#FF6B4A',p:'#FFE9C7',pk:'twinkle',n:48,emblem:'cassette'},
+ deadpool:{glow:'radial-gradient(ellipse 60% 55% at 82% 0%,rgba(255,30,50,.34),transparent 62%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(160,10,25,.38),transparent 70%)',city:'towers',cc:'#050102',ce:'#FF2A3A',p:'#FF4A55',pk:'rise',n:24,emblem:'dpmask'},
+ ragnarok:{glow:'radial-gradient(ellipse 60% 55% at 80% 0%,rgba(79,195,255,.30),transparent 62%),radial-gradient(ellipse 90% 45% at 40% 100%,rgba(255,122,26,.38),transparent 70%)',city:'none',cc:'#000',ce:'#FF8A1F',p:'#FFB35C',pk:'rise',n:30,emblem:'bolt'}
 };
 function scRand(seed){var x=seed;return function(){x=(x*9301+49297)%233280;return x/233280}}
 function scCity(kind,cc,ce){
@@ -1631,6 +1611,18 @@ function scEmblem(k,c){
   o+='<g class="spin" stroke="'+a+'" opacity=".5" stroke-width="2">';for(i=0;i<6;i++){o+='<g transform="rotate('+(i*60)+')"><line x1="0" y1="0" x2="0" y2="-170"/><line x1="0" y1="-60" x2="-34" y2="-96"/><line x1="0" y1="-60" x2="34" y2="-96"/><line x1="0" y1="-110" x2="-24" y2="-136"/><line x1="0" y1="-110" x2="24" y2="-136"/></g>'}o+='</g>';
  }else if(k==='ring'){
   o+='<defs><filter id="scb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="pulse"><circle r="110" stroke="'+a+'" stroke-width="16" filter="url(#scb)"/><circle r="110" stroke="#FFE58A" stroke-width="7"/><circle r="94" stroke="#B8860B" stroke-width="2"/></g>';
+ }else if(k==='claw'){
+  o+='<defs><filter id="scb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="spin-r" stroke="'+a+'" opacity=".45"><circle r="182" stroke-width="1.5" stroke-dasharray="2 10"/><circle r="150" stroke-width="1"/></g><g class="spin" stroke="'+a+'" opacity=".6" stroke-width="2">';
+  for(i=0;i<6;i++)o+='<polygon transform="rotate('+(i*60)+')" points="0,-128 14,-104 -14,-104"/>';
+  o+='</g><g class="pulse" transform="rotate(18)">';
+  [-52,0,52].forEach(function(x,j){var h=j===1?150:128,d='M'+(x-14)+','+(-h)+' Q'+(x+22)+',0 '+(x-6)+','+h+' Q'+(x+4)+',0 '+(x-14)+','+(-h)+'Z';o+='<path d="'+d+'" fill="'+a+'" stroke="none" filter="url(#scb)" opacity=".8"/><path d="'+d+'" fill="#EADFFF" stroke="none"/>'});
+  o+='</g>';
+ }else if(k==='cassette'){
+  o+='<defs><filter id="scb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs><g class="pulse"><rect x="-170" y="-108" width="340" height="216" rx="22" stroke="'+a+'" stroke-width="12" filter="url(#scb)"/><rect x="-170" y="-108" width="340" height="216" rx="22" stroke="#FFD9C9" stroke-width="4"/></g><rect x="-140" y="-82" width="280" height="102" rx="10" stroke="'+a+'" stroke-width="3" opacity=".85"/><path d="M-100,-60 H100" stroke="'+a+'" stroke-width="2" opacity=".6"/><g class="spin" stroke="#FFD9C9" stroke-width="3" opacity=".9"><g transform="translate(-62,-28)"><circle r="30"/><circle r="9"/><line x1="0" y1="-30" x2="0" y2="-9"/><line x1="26" y1="15" x2="8" y2="5"/><line x1="-26" y1="15" x2="-8" y2="5"/></g></g><g class="spin" stroke="#FFD9C9" stroke-width="3" opacity=".9"><g transform="translate(62,-28)"><circle r="30"/><circle r="9"/><line x1="0" y1="-30" x2="0" y2="-9"/><line x1="26" y1="15" x2="8" y2="5"/><line x1="-26" y1="15" x2="-8" y2="5"/></g></g><path d="M-120,108 L-96,52 H96 L120,108" stroke="'+a+'" stroke-width="3" opacity=".8"/><circle cx="-62" cy="82" r="7" stroke="'+a+'" stroke-width="2"/><circle cx="62" cy="82" r="7" stroke="'+a+'" stroke-width="2"/>';
+ }else if(k==='dpmask'){
+  o+='<defs><filter id="scb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs><g class="spin-r" stroke="'+a+'" opacity=".5"><line x1="-190" y1="-120" x2="190" y2="120" stroke-width="4"/><line x1="190" y1="-120" x2="-190" y2="120" stroke-width="4"/></g><g class="pulse"><circle r="122" fill="#12040600" stroke="'+a+'" stroke-width="12" filter="url(#scb)"/><circle r="122" fill="#C4101F" stroke="'+a+'" stroke-width="3"/></g><path d="M-100,-18 Q-62,-52 -22,-14 Q-46,34 -92,16Z" fill="#FFFFFF" stroke="#0a0203" stroke-width="5"/><path d="M100,-18 Q62,-52 22,-14 Q46,34 92,16Z" fill="#FFFFFF" stroke="#0a0203" stroke-width="5"/><path d="M-72,-110 Q0,-70 72,-110" stroke="#0a0203" stroke-width="5" opacity=".7"/>';
+ }else if(k==='bolt'){
+  o+='<defs><filter id="scb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs><g class="spin-r" stroke="'+a+'" opacity=".5"><circle r="182" stroke-width="2" stroke-dasharray="3 9"/></g><g class="spin" stroke="#4FC3FF" opacity=".5" stroke-width="2"><circle r="148"/><circle r="148" stroke-dasharray="1 22" stroke-width="8"/></g><g class="pulse"><polygon points="34,-176 -56,14 -6,14 -34,176 62,-40 12,-40" fill="#4FC3FF" stroke="#4FC3FF" stroke-width="10" filter="url(#scb)"/><polygon points="34,-176 -56,14 -6,14 -34,176 62,-40 12,-40" fill="#EAF8FF" stroke="#FFFFFF" stroke-width="3"/></g>';
  }
  return o+'</svg>';
 }
@@ -1651,29 +1643,17 @@ function scWeb(){
  +'<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMaxYMax slice" style="opacity:.28"><g transform="translate(1010,710) scale(-.7,-.7)">'+o+'</g></svg>'
  +'<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMaxYMin slice"><g stroke="#EAF0FF" stroke-width="1.4" opacity=".55"><line x1="820" y1="0" x2="760" y2="300"/></g><circle cx="760" cy="306" r="5" fill="#D0121F"/></svg>';
 }
-function scShip(){
- return '<svg class="sc-ship" viewBox="0 0 400 120" fill="#05060a" stroke="#c4101f" stroke-width="1" stroke-opacity=".5"><polygon points="0,60 330,6 400,56 330,104"/><polygon points="250,26 330,6 340,34"/><rect x="300" y="38" width="30" height="22" opacity=".9"/><circle cx="392" cy="56" r="3" fill="#ff5a3c" stroke="none"/><circle cx="8" cy="52" r="2.5" fill="#6fc3ff" stroke="none"/><circle cx="8" cy="68" r="2.5" fill="#6fc3ff" stroke="none"/></svg>'
- +'<i class="sc-saber r"></i><i class="sc-saber b"></i><i class="sc-hilt" style="left:calc(6vw - 4px);transform:rotate(-58deg);transform-origin:0 100%"></i>';
-}
-function scStatue(){
- return '<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax meet" style="opacity:.9"><defs><linearGradient id="gld" x1="0" x2="1"><stop offset="0" stop-color="#7a5200"/><stop offset=".45" stop-color="#ffe9a0"/><stop offset="1" stop-color="#9a6a00"/></linearGradient><linearGradient id="bm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></linearGradient></defs>'
- +'<polygon class="sc-beam" points="500,700 330,0 430,0" fill="url(#bm)" opacity=".45"/><polygon class="sc-beam b2" points="500,700 570,0 670,0" fill="url(#bm)" opacity=".45"/>'
- +'<g fill="url(#gld)"><rect x="410" y="640" width="180" height="30" rx="4"/><rect x="440" y="610" width="120" height="34" rx="4"/><rect x="478" y="360" width="44" height="256" rx="18"/><path d="M478,420 Q430,380 470,330 L486,350 Q462,382 492,402Z"/><path d="M522,420 Q570,380 530,330 L514,350 Q538,382 508,402Z"/><circle cx="500" cy="318" r="30"/><path d="M500,250 L522,330 L478,330Z" opacity=".95"/><rect x="494" y="470" width="12" height="150"/></g></svg>';
-}
-var KQ_FONTS={doomsday:'Black+Ops+One|Play:wght@400;700',darkside:'Orbitron:wght@600;800|Exo+2:wght@400;600;700',webslinger:'Bangers|Comfortaa:wght@400;700',avengers:'Russo+One|Roboto+Condensed:wght@400;700',darkknight:'Bebas+Neue|Oswald:wght@400;600',steel:'Anton|Fira+Sans+Condensed:wght@400;600;700',wizard:'Cinzel+Decorative:wght@700|Philosopher:wght@400;700',throne:'Marcellus|Cormorant+Garamond:wght@500;700',middleearth:'Uncial+Antiqua|EB+Garamond:wght@400;600;700',gold:'Limelight|Playfair+Display:wght@400;700'};
+var KQ_FONTS={doomsday:'Black+Ops+One|Play:wght@400;700',webslinger:'Bangers|Comfortaa:wght@400;700',avengers:'Russo+One|Roboto+Condensed:wght@400;700',blackpanther:'Staatliches|Rajdhani:wght@400;600;700',starlord:'Righteous|Quicksand:wght@400;600;700',deadpool:'Permanent+Marker|Rubik:wght@400;600;700',ragnarok:'Audiowide|Exo+2:wght@400;600;700'};
 function loadThemeFont(pk){var f=KQ_FONTS[pk];if(!f)return;var id='kqf-'+pk;if(document.getElementById(id))return;var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f.split('|').join('&family=')+'&display=swap';document.head.appendChild(l)}
 
 function scRepeat(n,fn){var o='',i;for(i=0;i<n;i++)o+=fn(i);return o}
 function scMeteors(){var r=scRand(5);return '<div class="sc-flash"></div>'+scRepeat(7,function(){return '<i class="sc-met" style="left:'+(30+r()*80).toFixed(0)+'vw;animation-delay:-'+(r()*6).toFixed(1)+'s;animation-duration:'+(4+r()*4).toFixed(1)+'s"></i>'})}
 function scShield(){return '<svg class="sc-arc" viewBox="-200 -200 400 400" fill="none" stroke-linecap="round"><g class="spin-r" stroke="#F0C43C" opacity=".5"><circle r="180" stroke-width="3"/><circle r="140" stroke-width="2" stroke-dasharray="4 10"/></g><g opacity=".6"><circle r="100" stroke="#A6171F" stroke-width="16"/><circle r="64" stroke="#F6F3E8" stroke-width="12"/><circle r="30" fill="#2455c7" stroke="none"/><polygon class="pulse" fill="#F6F3E8" points="0,-26 7,-8 26,-8 11,3 16,22 0,11 -16,22 -11,3 -26,-8 -7,-8"/></g></svg>'+scRepeat(5,function(i){return '<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="none" style="opacity:.5"><path class="pulse" d="M0,'+(120+i*110)+' L180,'+(110+i*110)+' L240,'+(140+i*110)+' L400,'+(118+i*110)+'" stroke="#9fd0ff" stroke-width="2" fill="none" style="animation-delay:'+(i*.7)+'s"/></svg>'})}
-function scBats(){var r=scRand(9),bat='<svg class="sc-bat" viewBox="0 0 100 50" style="--y:'+0+'"><path d="M50,6 L56,16 Q70,6 100,12 Q82,18 80,34 Q70,24 62,34 L50,46 L38,34 Q30,24 20,34 Q18,18 0,12 Q30,6 44,16Z"/></svg>';return scRepeat(5,function(i){return bat.replace('<svg class="sc-bat"','<svg class="sc-bat" style="--y:'+(8+r()*40).toFixed(0)+'vh;--d:'+(16+r()*14).toFixed(0)+'s;--t:-'+(r()*20).toFixed(0)+'s"').replace(' style="--y:0"','')})}
-function scSky(){var r=scRand(13);return scRepeat(5,function(){return '<i class="sc-cloud" style="top:'+(8+r()*55).toFixed(0)+'vh;--d:'+(60+r()*50).toFixed(0)+'s;--t:-'+(r()*80).toFixed(0)+'s"></i>'})+'<i class="sc-comet" style="top:70vh"></i><i class="sc-comet" style="top:85vh;animation-delay:-4s;animation-duration:10s"></i>'}
-function scCandles(){var r=scRand(17);return scRepeat(14,function(){return '<i class="sc-candle" style="left:'+(4+r()*92).toFixed(0)+'%;top:'+(6+r()*42).toFixed(0)+'vh;--d:'+(4+r()*4).toFixed(1)+'s;--t:-'+(r()*6).toFixed(1)+'s"></i>'})}
-function scDragon(){return '<svg class="sc-dragon" viewBox="0 0 200 90"><path d="M0,48 Q30,40 52,46 L84,22 Q92,14 100,26 L108,44 L150,30 Q172,28 200,50 Q172,46 156,52 L112,60 L100,86 L84,58 Q40,64 0,48Z"/><path d="M52,46 Q70,6 118,10 Q96,30 92,44Z" opacity=".85"/></svg>'
- +'<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMaxYMax meet" style="opacity:.55"><g stroke="#8FC1E3" stroke-width="3" fill="#0a1218">'+scRepeat(14,function(i){var x=300+i*30,a=-36+i*5.5;return '<g transform="translate('+x+',690) rotate('+a+')"><polygon points="-4,0 4,0 3,-300 0,-318 -3,-300"/><rect x="-16" y="-14" width="32" height="6"/></g>'})+'</g></svg>'}
-function scEye(){return '<svg class="sc-eye" viewBox="-100 -140 200 280"><defs><radialGradient id="eyg"><stop offset="0" stop-color="#fff2a8"/><stop offset=".5" stop-color="#ff8a1a"/><stop offset="1" stop-color="#b01800" stop-opacity="0"/></radialGradient></defs><path d="M-12,130 L-30,-40 L-10,-52 L-14,-90 L14,-90 L10,-52 L30,-40 L12,130Z" fill="#050803"/><ellipse cy="-96" rx="62" ry="40" fill="url(#eyg)"/><ellipse cy="-96" rx="9" ry="36" fill="#120400"/></svg>'}
-function scMoon2(){return '<svg class="sc-moon2" viewBox="-100 -100 200 200"><defs><radialGradient id="mg" cx=".35" cy=".35"><stop offset="0" stop-color="#8a8f9a"/><stop offset="1" stop-color="#1b1e26"/></radialGradient></defs><circle r="90" fill="url(#mg)"/><circle cx="-26" cy="-24" r="24" fill="#2a2d36" stroke="#6b707c" stroke-width="2"/><circle cx="-26" cy="-24" r="7" fill="#a9b0bd"/><path d="M-90,6 H90" stroke="#0e1015" stroke-width="3" opacity=".7"/></svg>'}
-function scExtra(pk){var m={webslinger:scWeb,darkside:function(){return scMoon2()+scShip()},gold:scStatue,doomsday:scMeteors,avengers:scShield,darkknight:scBats,steel:scSky,wizard:scCandles,throne:scDragon,middleearth:scEye};return m[pk]?m[pk]():''}
+function scVibe(){return scRepeat(3,function(i){return '<svg class="sc-x" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" style="opacity:.35"><circle cx="840" cy="250" r="'+(110+i*70)+'" fill="none" stroke="#B388FF" stroke-width="1.5" stroke-dasharray="'+(i?'3 12':'none')+'" class="pulse" style="animation-delay:'+(i*1.1)+'s"/></svg>'})}
+function scNebula(){var r=scRand(41);return '<i class="sc-comet" style="top:18vh"></i><i class="sc-comet" style="top:46vh;animation-delay:-3s;animation-duration:11s"></i><i class="sc-comet" style="top:72vh;animation-delay:-6s;animation-duration:9s"></i>'+scRepeat(3,function(i){return '<i class="sc-cloud" style="top:'+(10+i*28+r()*8).toFixed(0)+'vh;--d:'+(70+r()*40).toFixed(0)+'s;--t:-'+(r()*60).toFixed(0)+'s;background:radial-gradient(ellipse,rgba('+(i%2?'255,107,74':'150,80,230')+',.22),transparent 70%)"></i>'})}
+function scSlash(){return '<svg class="sc-slash" viewBox="0 0 1000 700" preserveAspectRatio="none" style="opacity:.55"><path d="M80,640 L520,60" style="animation-delay:0s"/><path d="M150,660 L640,120" style="animation-delay:.25s"/><path d="M520,640 L940,90" style="animation-delay:2.7s"/></svg>'}
+function scStorm(){var g='',i;for(i=-8;i<=8;i++)g+='<line x1="'+(500+i*30)+'" y1="0" x2="'+(500+i*150)+'" y2="260"/>';for(i=0;i<8;i++){var y=Math.pow(i/7,2)*250;g+='<line x1="-200" y1="'+y.toFixed(0)+'" x2="1200" y2="'+y.toFixed(0)+'"/>'}return '<div class="sc-flash blue"></div><svg class="sc-grid" viewBox="0 0 1000 260" preserveAspectRatio="none"><g stroke="#FF5FD0" stroke-width="1.5" opacity=".8">'+g+'</g></svg>'}
+function scExtra(pk){var m={webslinger:scWeb,doomsday:scMeteors,avengers:scShield,blackpanther:scVibe,starlord:scNebula,deadpool:scSlash,ragnarok:scStorm};return m[pk]?m[pk]():''}
 
 function scClash(img){
  var r=scRand(31),arcs='',i,j;
@@ -1692,15 +1672,12 @@ var KQM={ctx:null,master:null,wet:null,stop:null,on:false,vol:.5,preset:null,aud
 try{var kqm0=JSON.parse(localStorage.getItem('kq_music')||'{}');KQM.on=kqm0.on===true;if(typeof kqm0.vol==='number')KQM.vol=Math.max(0,Math.min(1,kqm0.vol))}catch(e){}
 var KQ_MUSIC={
  doomsday:{root:55,pad:[0,6,7,12],wave:'sawtooth',cut:420,bpm:48,beat:'heart',arp:.22,sc:[0,3,5,7,10],oct:2,aw:'sine',noise:'wind'},
- darkside:{root:49,pad:[0,7,12],wave:'sawtooth',cut:650,bpm:92,beat:'march',arp:.3,sc:[0,1,3,5,7,8],oct:2,aw:'sawtooth',noise:null},
  webslinger:{root:110,pad:[0,4,7],wave:'triangle',cut:2600,bpm:124,beat:'pulse8',arp:.7,sc:[0,2,4,7,9],oct:2,aw:'triangle',noise:null},
  avengers:{root:98,pad:[0,7,12,16],wave:'sawtooth',cut:1500,bpm:88,beat:'march',arp:.55,sc:[0,2,4,7,9,11],oct:2,aw:'triangle',noise:null},
- darkknight:{root:41,pad:[0,7,12],wave:'sawtooth',cut:300,bpm:66,beat:'pulse8',arp:.12,sc:[0,3,5,7],oct:1,aw:'sine',noise:'rain'},
- steel:{root:65,pad:[0,7,12,16],wave:'triangle',cut:2000,bpm:72,beat:'none',arp:.5,sc:[0,2,4,7,9],oct:2,aw:'sine',noise:'wind'},
- wizard:{root:87,pad:[0,3,7,10],wave:'sine',cut:1800,bpm:60,beat:'none',arp:.6,sc:[0,2,3,7,8,11],oct:3,aw:'sine',noise:null},
- throne:{root:73,pad:[0,7,12],wave:'sawtooth',cut:500,bpm:78,beat:'march',arp:.2,sc:[0,2,3,5,7,8],oct:2,aw:'sawtooth',noise:'wind'},
- middleearth:{root:82,pad:[0,7,12,14],wave:'triangle',cut:1700,bpm:64,beat:'none',arp:.5,sc:[0,2,3,5,7,9,10],oct:2,aw:'triangle',noise:null},
- gold:{root:131,pad:[0,4,7,11],wave:'triangle',cut:3000,bpm:96,beat:'pulse8',arp:.6,sc:[0,2,4,5,7,9,11],oct:1,aw:'sine',noise:null}
+ blackpanther:{root:73,pad:[0,7,12,15],wave:'sawtooth',cut:700,bpm:84,beat:'march',arp:.35,sc:[0,3,5,7,10],oct:2,aw:'triangle',noise:'wind'},
+ deadpool:{root:82,pad:[0,7,12],wave:'sawtooth',cut:1400,bpm:112,beat:'pulse8',arp:.6,sc:[0,3,5,7,10],oct:2,aw:'triangle',noise:null},
+ ragnarok:{root:110,pad:[0,7,12,16],wave:'sawtooth',cut:2200,bpm:118,beat:'pulse8',arp:.65,sc:[0,2,4,7,9],oct:2,aw:'sawtooth',noise:null},
+ starlord:{root:131,pad:[0,4,7,11],wave:'triangle',cut:3000,bpm:96,beat:'pulse8',arp:.6,sc:[0,2,4,5,7,9,11],oct:1,aw:'sine',noise:null}
 };
 window.KQM=KQM;
 function kqmSave(){try{localStorage.setItem('kq_music',JSON.stringify({on:KQM.on,vol:KQM.vol}))}catch(e){}}
@@ -1809,7 +1786,7 @@ function renderScene(){
  el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+scExtra(pk)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
 }
 function applyTheme(){
- var r=document.documentElement,th=S.theme,mode=resolveMode(),pk=PRESETS[th.preset]?th.preset:'violet';
+ var r=document.documentElement,th=S.theme,mode=resolveMode(),pk=PRESETS[th.preset]?th.preset:'avengers';
  r.setAttribute('data-mode',mode);r.setAttribute('data-preset',pk);
  if(th.mode==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',th.mode);
  if(th.custom&&/^#[0-9a-f]{6}$/i.test(th.accent||'')){r.style.setProperty('--accent',th.accent);r.style.setProperty('--on-accent',onColor(th.accent))}
@@ -2439,7 +2416,7 @@ document.addEventListener('click',function(e){
   case 'reject':S.qs.forEach(function(x){if(x.id===id)x.status='rejected'});sv('qs',S.qs);renderMain();break;
   case 'mode':S.theme.mode=v;sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
   case 'accent':S.theme.accent=v;S.theme.custom=true;sv('theme',S.theme);applyTheme();renderMain();break;
-  case 'resettheme':S.theme={mode:'system',preset:'violet',accent:DEFAULT_ACCENT,custom:false};sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
+  case 'resettheme':S.theme={mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false};sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
  }
 });
 document.addEventListener('input',function(e){
