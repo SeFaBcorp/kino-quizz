@@ -44,7 +44,7 @@ function kqBoot(){
   },
   signOut:function(){return auth.signOut()},
   /* "Forgot password" by e-mail: the server e-mails a temporary password. */
-  forgot:function(identifier){return pub('/api/forgot',{identifier:identifier})},
+  forgot:function(identifier,lang){return pub('/api/forgot',{identifier:identifier,lang:lang||'en'})},
   status:function(){return fetch(KQ_SERVER+'/api/status').then(function(r){return r.json()}).catch(function(){return null})},
   changePassword:function(oldPw,newPw){
    var u=auth.currentUser,cred=firebase.auth.EmailAuthProvider.credential(u.email,oldPw);

@@ -2462,7 +2462,7 @@ document.addEventListener('submit',async function(e){
  if(k==='forgotmail'){
  var ak=kq();if(!ak)return;var idv=(($('#fgm')||{}).value||'').trim();if(!idv)return;
  var fb=f.querySelector('button[type=submit]');if(fb)fb.disabled=true;setErrText('');setInfo(L('Yuborilmoqda…','Отправляем…','Sending…'));
- ak.forgot(idv).then(function(){S.auth.sent=idv;renderForgotModal()},function(er){
+ ak.forgot(idv,S.lang).then(function(){S.auth.sent=idv;renderForgotModal()},function(er){
   if(fb)fb.disabled=false;setInfo('');var c=er&&er.code||'';
   setErrText(c==='mail-off'?L('Email xizmati hali ulanmagan. Telegram botdan foydalaning.','Отправка email ещё не подключена. Используйте Telegram-бота.','E-mail sending is not connected yet. Use the Telegram bot.'):c==='mail-failed'?L('Emailni yuborib bo‘lmadi. Birozdan so‘ng qayta urining yoki botdan foydalaning.','Не удалось отправить email. Попробуйте позже или используйте бота.','Could not send the e-mail. Try again later or use the bot.'):c==='auth/too-many-requests'?L('Juda ko‘p urinish. Keyinroq qayta urinib ko‘ring.','Слишком много попыток. Попробуйте позже.','Too many attempts. Try again later.'):c==='server/timeout'?L('Server uyg‘onmoqda. 1 daqiqadan so‘ng qayta urining.','Сервер просыпается. Повторите через минуту.','The server is waking up. Try again in a minute.'):L('Yuborib bo‘lmadi.','Не удалось отправить.','Could not send.'));
  });return}

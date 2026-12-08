@@ -45,14 +45,15 @@ const FROM_EMAIL = E.MAIL_FROM || E.SMTP_USER || '';
 const FROM_NAME = E.MAIL_FROM_NAME || 'KinoQuiz';
 const mailOn = !!(GAS_URL && GAS_SECRET || (BREVO || RESEND) && FROM_EMAIL || mailer);
 const mailKind = GAS_URL && GAS_SECRET ? 'gmail-relay' : BREVO && FROM_EMAIL ? 'brevo' : RESEND && FROM_EMAIL ? 'resend' : mailer ? 'smtp' : 'OFF';
+let lastMailErr = '';   // why the last e-mail failed (shown to the team in Telegram, never to customers)
 async function mail(to, subject, text) {
-  if (!mailOn) return false;
+  if (!mailOn) { lastMailErr = 'e-mail is not configured'; return false; }
   try {
     if (mailKind === 'gmail-relay') {
       const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain' },   // Apps Script answers with a 302; fetch follows it
         body: JSON.stringify({ secret: GAS_SECRET, name: FROM_NAME, to, subject, text }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) throw new Error('gmail-relay ' + r.status + ' ' + (j.error || ''));
+      if (!r.ok || !j.ok) throw new Error('gmail-relay ' + r.status + ' ' + (j.error || 'reply was not JSON: in Apps Script use Deploy -> Manage deployments -> New version, Who has access: Anyone'));
     } else if (mailKind === 'brevo') {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': BREVO, 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ sender: { name: FROM_NAME, email: FROM_EMAIL }, to: [{ email: to }], subject, textContent: text }) });
@@ -62,13 +63,22 @@ async function mail(to, subject, text) {
         body: JSON.stringify({ from: `${FROM_NAME} <${FROM_EMAIL}>`, to: [to], subject, text }) });
       if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 300));
     } else await mailer.sendMail({ from: `${FROM_NAME} <${FROM_EMAIL}>`, to, subject, text });
-    return true;
-  } catch (e) { console.error('mail failed:', e.message); return false; }
+    lastMailErr = ''; return true;
+  } catch (e) { lastMailErr = String(e.message || e).slice(0, 200); console.error('mail failed:', lastMailErr); return false; }
 }
 
 /* ---------- small helpers ---------- */
 const tg = (method, body) => fetch(`${TG}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
-const say = (chat_id, text) => tg('sendMessage', { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {});
+// Sends a Telegram message. Failures are LOGGED (they used to vanish silently); a text Telegram cannot parse as HTML is re-sent as plain text.
+const say = async (chat_id, text, extra = {}) => {
+  try {
+    const body = { chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra };
+    let r = await tg('sendMessage', body);
+    if (r && !r.ok && /parse entities/i.test(r.description || '')) r = await tg('sendMessage', { ...body, parse_mode: undefined, text: String(text).replace(/<[^>]+>/g, '') });
+    if (r && !r.ok) console.error('telegram sendMessage failed:', r.error_code, r.description, '| chat', chat_id);
+    return r;
+  } catch (e) { console.error('telegram sendMessage error:', e.message); return null; }
+};
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const lower = s => String(s || '').trim().toLowerCase();
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 120;
@@ -87,6 +97,7 @@ function allow(key, max, windowMs) {
   if (a.length >= max) { buckets.set(key, a); return false; }
   a.push(now); buckets.set(key, a); if (buckets.size > 20000) buckets.clear(); return true;
 }
+const refund = key => { const a = buckets.get(key); if (a && a.length) a.pop(); };   // a failed attempt (our fault) must not use up the person's tries
 // req.ip is the address the proxy saw (trust proxy = 1). The first X-Forwarded-For value is supplied by the visitor and could be faked to dodge the limits.
 const ipOf = req => String(req.ip || req.socket?.remoteAddress || '').trim();
 
@@ -248,9 +259,8 @@ app.post('/api/forgot', wrap(async (req, res) => {
   if (!u && OWNERS.includes(id)) { await ensureOwner(id).catch(() => {}); u = await findUser(id); }
   if (u && u.email && allow('fg:' + u.uid, 3, 3600e3)) {
     const d = (await db.doc('users/' + u.uid).get()).data() || {};
-    const pw = tempPw();
-    const sent = await mail(u.email, 'KinoQuiz: your temporary password',
-      `Hello${d.username ? ' ' + d.username : ''},\n\nSomeone (hopefully you) asked to recover access to KinoQuiz.\n\nLogin: ${u.email}  (or your username: ${d.username || '-'})\nTemporary password: ${pw}\n\nSign in with it — KinoQuiz will ask you to choose a new password right away. It stops working after 24 hours.\nIf this was not you, you can ignore this e-mail, but we recommend changing your password.\n\n— KinoQuiz`);
+    const pw = tempPw(), fl = LANGS.includes(req.body.lang) ? req.body.lang : 'en';   // the site sends the language the visitor is using
+    const sent = await mail(u.email, MAILT.temp[fl].s, MAILT.temp[fl].b(d.username, u.email, pw));
     if (!sent) return res.status(502).json({ code: 'mail-failed', error: 'Could not send the e-mail.' });
     await auth.updateUser(u.uid, { password: pw });
     await db.doc('users/' + u.uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true });
@@ -570,7 +580,7 @@ app.post('/api/place-order', needUser, wrap(async (req, res) => {
   // Notifications are best-effort and never block the order.
   try {
     const buyer = await auth.getUser(uid).catch(() => null), buyerChat = await chatOf(uid);
-    if (buyerChat) { await db.doc('orders/' + id).update({ chatId: buyerChat }); await say(buyerChat, payInstructions(lang, order)); }
+    if (buyerChat) { await db.doc('orders/' + id).update({ chatId: buyerChat }); await say(buyerChat, payInstructions((await savedLang(buyerChat)) || lang, order)); }
     const note = `🛍 <b>New order ${code}</b>\n${esc(name)} · ${esc(contact)}${buyer?.email ? '\n' + esc(buyer.email) : ''}\n${esc(order.lines)}\nTotal: <b>${esc(money(order))}</b>\n⏳ Waiting for payment` + (buyerChat ? '' : '\n(the customer has not connected Telegram yet, they will pay via the link on the site)');
     for (const c of await supportChats()) await say(c, note);
     if (buyer?.email) await mail(buyer.email, `Your KinoQuiz order ${code}`, `Thank you! We received your order ${code}:\n${order.lines}\nTotal: ${money(order)}\n\n` + (payUrl ? `Pay and send the receipt in Telegram: ${payUrl}\n` : '') + `\n— KinoQuiz`);
@@ -586,12 +596,12 @@ async function openOrderFor(chat) {
   return [...found.values()].filter(d => ['unpaid', 'rejected'].includes(d.data().pay)).sort((a, b) => b.data().createdAt - a.data().createdAt)[0] || null;
 }
 async function handleReceipt(m) {
-  const chat = m.chat.id, lang = langOf(m);
+  const chat = m.chat.id, saved = await savedLang(chat), lang = saved || detectLang(m);
   if (limited(chat)) return;
   if (!(m.photo || (m.document && /^image\/|pdf/.test(m.document.mime_type || '')))) return;
   const od = await openOrderFor(chat);
   if (!od) return say(chat, tx(lang, 'noOpenOrder'));
-  const o = od.data(), ol = o.lang || lang;
+  const o = od.data(), ol = saved || o.lang || lang;
   await od.ref.update({ pay: 'review', receiptAt: Date.now(), chatId: chat });
   const cap = `🧾 <b>Payment receipt</b>\nOrder <b>${esc(o.code)}</b> · ${esc(o.name)} · ${esc(o.contact)}\n${esc(o.lines)}\nTotal: <b>${esc(money(o))}</b>`;
   const kb = { inline_keyboard: [[{ text: '✅ Confirm paid', callback_data: 'pay:ok:' + od.id }, { text: '❌ Reject', callback_data: 'pay:no:' + od.id }]] };
@@ -601,6 +611,7 @@ async function handleReceipt(m) {
   return say(chat, tx(ol, 'receiptGot'));
 }
 async function handleCallback(cb) {
+  if (String(cb.data || '').startsWith('lang:')) { const [, l, ...rest] = String(cb.data).split(':'); return handleLangPick(cb, l, rest.join(':')); }
   const chat = cb.message?.chat?.id, [ns, act, oid] = String(cb.data || '').split(':');
   const reply = (text, alert) => tg('answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: !!alert }).catch(() => {});
   if (ns !== 'pay' || !oid || !['ok', 'no'].includes(act)) return reply('?');
@@ -611,7 +622,7 @@ async function handleCallback(cb) {
   if (!s.exists) return reply('Order not found', true);
   const o = s.data();
   if (o.pay !== 'review') return reply('Already handled: ' + o.pay, true);
-  const buyerChat = o.chatId || await chatOf(o.uid), ol = o.lang || 'en';
+  const buyerChat = o.chatId || await chatOf(o.uid), ol = (await savedLang(buyerChat)) || o.lang || 'en';
   if (act === 'ok') { await ref.update({ pay: 'paid', status: 'Confirmed', paidAt: Date.now(), decidedBy: who }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payOk').replace('{code}', o.code))); }
   else { await ref.update({ pay: 'rejected', decidedBy: who }); if (buyerChat) await say(buyerChat, esc(tx(ol, 'payNo').replace('{code}', o.code))); }
   await reply(act === 'ok' ? 'Marked as paid ✅' : 'Rejected ❌');
@@ -625,17 +636,18 @@ const limited = id => { const now = Date.now(), a = (hits.get(id) || []).filter(
 const history = new Map();   // chatId -> last messages for AI context
 const PROVIDER = (E.AI_PROVIDER || 'anthropic').toLowerCase();   // 'anthropic' or 'openai'
 const AI_KEY = PROVIDER === 'openai' ? E.OPENAI_API_KEY : E.ANTHROPIC_API_KEY;
-async function ai(chatId, text) {
+async function ai(chatId, text, lang) {
   if (!AI_KEY) return null;
   const prods = (await db.collection('products').get()).docs.map(d => d.data()).map(p => `${p.name} - $${p.price} - stock ${p.stock}`).join('\n') || 'no products yet';
   const h = history.get(chatId) || []; h.push({ role: 'user', content: text });
   const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot (it asks for their e-mail, sends a code to that e-mail, then gives a temporary password). Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
+  const sys = LANG_NAME[lang] ? system + `\nThe person chose ${LANG_NAME[lang]} for this chat: always write your answer in ${LANG_NAME[lang]}, even if they write in another language.` : system;
   let out = '';
   try {
     if (PROVIDER === 'openai') {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
-        body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 700, messages: [{ role: 'system', content: system }, ...h.slice(-10)] })
+        body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 700, messages: [{ role: 'system', content: sys }, ...h.slice(-10)] })
       });
       const r = await res.json().catch(() => ({}));
       out = (r.choices?.[0]?.message?.content || '').trim();
@@ -643,7 +655,7 @@ async function ai(chatId, text) {
     } else {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system, messages: h.slice(-10) })
+        body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system: sys, messages: h.slice(-10) })
       });
       const r = await res.json().catch(() => ({}));
       // the reply can hold several blocks (e.g. thinking + text): join only the text ones
@@ -658,12 +670,53 @@ async function ai(chatId, text) {
 // Automatic, translated movie news (Variety, Deadline, THR, IMDb News, Screen Daily) - see news.js
 const news = setupNews({ app, db, needUser, wrap, allow, provider: PROVIDER, key: AI_KEY, model: E.NEWS_AI_MODEL || E.AI_MODEL, openaiModel: E.NEWS_AI_MODEL || E.OPENAI_MODEL, env: E });
 
-// Bot texts (uz / ru / en, picked from the person's Telegram language).
+/* ---------- bot language: the PERSON chooses Uzbek / Russian / English ---------- */
+const LANGS = ['uz', 'ru', 'en'];
+const LANG_BTN = { uz: '🇺🇿 O‘zbekcha', ru: '🇷🇺 Русский', en: '🇬🇧 English' };
+const LANG_NAME = { uz: 'Uzbek (Latin script)', ru: 'Russian', en: 'English' };
+const langCache = new Map();   // chatId -> 'uz' | 'ru' | 'en'
+async function savedLang(chat) {
+  if (!chat) return null;
+  if (langCache.has(chat)) return langCache.get(chat);
+  try {
+    const s = await db.doc('tgPrefs/' + chat).get(), l = s.exists ? s.data().lang : null;
+    if (LANGS.includes(l)) { langCache.set(chat, l); return l; }
+  } catch (e) { console.error('tgPrefs read:', e.message); }
+  return null;
+}
+async function saveLang(chat, lang) {
+  langCache.set(chat, lang); if (langCache.size > 5000) langCache.clear();
+  await db.doc('tgPrefs/' + chat).set({ lang, at: Date.now() }, { merge: true }).catch(e => console.error('tgPrefs write:', e.message));
+}
+// Only a fallback for messages that cannot ask (receipt photos before the language was chosen).
+const detectLang = m => { const c = String(m.from?.language_code || '').slice(0, 2).toLowerCase(); return LANGS.includes(c) ? c : 'en'; };
+const langOf = detectLang;
+
+// What goes in the e-mails (uz / ru / en).
+const MAILT = {
+  code: {
+    en: { s: 'KinoQuiz: your verification code', b: c => `Your KinoQuiz Telegram verification code: ${c}\n\nType it in the bot within 10 minutes. If you did not ask for it, ignore this e-mail.\n\n— KinoQuiz` },
+    ru: { s: 'KinoQuiz: код подтверждения', b: c => `Ваш код подтверждения KinoQuiz для Telegram: ${c}\n\nВведите его в боте в течение 10 минут. Если вы его не запрашивали, просто проигнорируйте это письмо.\n\n— KinoQuiz` },
+    uz: { s: 'KinoQuiz: tasdiqlash kodi', b: c => `KinoQuiz Telegram tasdiqlash kodingiz: ${c}\n\nUni 10 daqiqa ichida botga yozing. Agar siz so‘ramagan bo‘lsangiz, bu xatga e’tibor bermang.\n\n— KinoQuiz` }
+  },
+  temp: {
+    en: { s: 'KinoQuiz: your temporary password', b: (n, email, pw) => `Hello${n ? ' ' + n : ''},\n\nSomeone (hopefully you) asked to recover access to KinoQuiz.\n\nLogin: ${email}  (or your username: ${n || '-'})\nTemporary password: ${pw}\n\nSign in with it — KinoQuiz will ask you to choose a new password right away. It stops working after 24 hours.\nIf this was not you, you can ignore this e-mail, but we recommend changing your password.\n\n— KinoQuiz` },
+    ru: { s: 'KinoQuiz: ваш временный пароль', b: (n, email, pw) => `Здравствуйте${n ? ', ' + n : ''}!\n\nКто-то (надеемся, вы) запросил восстановление доступа к KinoQuiz.\n\nЛогин: ${email}  (или имя пользователя: ${n || '-'})\nВременный пароль: ${pw}\n\nВойдите с этим паролем — KinoQuiz сразу попросит выбрать новый. Пароль действует 24 часа.\nЕсли это были не вы, просто проигнорируйте письмо, но лучше сменить пароль.\n\n— KinoQuiz` },
+    uz: { s: 'KinoQuiz: vaqtinchalik parolingiz', b: (n, email, pw) => `Salom${n ? ', ' + n : ''}!\n\nKimdir (umid qilamizki, siz) KinoQuiz’ga kirishni tiklashni so‘radi.\n\nLogin: ${email}  (yoki foydalanuvchi nomi: ${n || '-'})\nVaqtinchalik parol: ${pw}\n\nShu parol bilan kiring — KinoQuiz darhol yangi parol o‘rnatishni so‘raydi. Parol 24 soat amal qiladi.\nAgar bu siz bo‘lmasangiz, xatga e’tibor bermang, lekin parolni almashtirishni tavsiya qilamiz.\n\n— KinoQuiz` }
+  }
+};
+const TEMPT = {
+  en: { h: 'Temporary password', login: 'Login', or: 'or', pw: 'Password', note: 'You will be asked to set a new password right after you sign in. It works for 24 hours.' },
+  ru: { h: 'Временный пароль', login: 'Логин', or: 'или', pw: 'Пароль', note: 'Сразу после входа сайт попросит задать новый пароль. Действует 24 часа.' },
+  uz: { h: 'Vaqtinchalik parol', login: 'Login', or: 'yoki', pw: 'Parol', note: 'Kirgandan so‘ng sayt darhol yangi parol o‘rnatishni so‘raydi. 24 soat amal qiladi.' }
+};
+
+// Bot texts (uz / ru / en, in the language the person chose).
 const TX = {
-  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password\n/unlink — disconnect this chat from your account\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль\n/unlink — отключить этот чат от аккаунта\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash\n/unlink — bu chatni hisobdan uzish\n/help — shu yordam' },
+  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password\n/lang — change language\n/unlink — disconnect this chat from your account\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль\n/lang — сменить язык\n/unlink — отключить этот чат от аккаунта\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash\n/lang — tilni o‘zgartirish\n/unlink — bu chatni hisobdan uzish\n/help — shu yordam' },
   askEmail: { en: '🔑 Password recovery.\nSend me the <b>e-mail</b> you registered with.\n(/cancel to stop)', ru: '🔑 Восстановление пароля.\nПришлите <b>email</b>, с которым вы регистрировались.\n(/cancel — отмена)', uz: '🔑 Parolni tiklash.\nRo‘yxatdan o‘tgan <b>email</b> manzilingizni yuboring.\n(/cancel — bekor qilish)' },
   badEmail: { en: 'That does not look like an e-mail. Send the e-mail of your account, or /cancel.', ru: 'Это не похоже на email. Пришлите email аккаунта или /cancel.', uz: 'Bu email emasga o‘xshaydi. Hisob emailini yuboring yoki /cancel.' },
-  codeSent: { en: '📧 If that e-mail is registered, I sent a 6-digit code to it. Type the code here (valid 10 minutes).', ru: '📧 Если этот email зарегистрирован, я отправил на него 6-значный код. Введите код здесь (действует 10 минут).', uz: '📧 Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga 6 xonali kod yubordim. Kodni shu yerga yozing (10 daqiqa amal qiladi).' },
+  codeSent: { en: '📧 If that e-mail is registered, I sent a 6-digit code to it. Type the code here (valid 10 minutes). Check the Spam folder too.', ru: '📧 Если этот email зарегистрирован, я отправил на него 6-значный код. Введите код здесь (действует 10 минут). Проверьте и папку «Спам».', uz: '📧 Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga 6 xonali kod yubordim. Kodni shu yerga yozing (10 daqiqa amal qiladi). Spam papkasini ham tekshiring.' },
   askCode: { en: 'Send the 6-digit code from the e-mail, or /cancel.', ru: 'Пришлите 6-значный код из письма или /cancel.', uz: 'Emaildagi 6 xonali kodni yuboring yoki /cancel.' },
   badCode: { en: '❌ Wrong code.', ru: '❌ Неверный код.', uz: '❌ Kod noto‘g‘ri.' },
   expired: { en: '⌛ That request expired. Send /forgot to start again.', ru: '⌛ Запрос устарел. Отправьте /forgot, чтобы начать заново.', uz: '⌛ So‘rov muddati tugadi. Qayta boshlash uchun /forgot yuboring.' },
@@ -684,45 +737,143 @@ Object.assign(TX, {
   payOk: { en: '✅ Payment for order {code} is confirmed. Thank you! We will prepare your order.', ru: '✅ Оплата заказа {code} подтверждена. Спасибо! Готовим ваш заказ.', uz: '✅ {code} buyurtma to‘lovi tasdiqlandi. Rahmat! Buyurtmangizni tayyorlaymiz.' },
   payNo: { en: '❌ We could not confirm the payment for order {code}. Please send a clear receipt photo again, or write to us here.', ru: '❌ Не удалось подтвердить оплату заказа {code}. Отправьте чёткое фото чека ещё раз или напишите нам здесь.', uz: '❌ {code} buyurtma to‘lovini tasdiqlab bo‘lmadi. Chek rasmini aniqroq qilib qayta yuboring yoki shu yerga yozing.' }
 });
+Object.assign(TX, {
+  chooseLang: { en: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', ru: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', uz: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>' },
+  langSet: { en: '✅ Language: English', ru: '✅ Язык: русский', uz: '✅ Til: o‘zbekcha' },
+  mailFail: { en: '⚠️ I could not send the e-mail right now. Please try again in a few minutes — our team was notified.', ru: '⚠️ Сейчас не удалось отправить письмо. Попробуйте через несколько минут — команда уведомлена.', uz: '⚠️ Hozir emailni yuborib bo‘lmadi. Bir necha daqiqadan so‘ng qayta urinib ko‘ring — jamoa xabardor qilindi.' },
+  linkUsage: { en: 'Send /link and the code shown on the site, for example: /link ABC123', ru: 'Отправьте /link и код с сайта, например: /link ABC123', uz: 'Saytdagi kod bilan /link yuboring, masalan: /link ABC123' }
+});
 const tx = (lang, k) => (TX[k][lang] || TX[k].en);
-const langOf = m => { const c = String(m.from?.language_code || '').slice(0, 2).toLowerCase(); return ['uz', 'ru'].includes(c) ? c : 'en'; };
 
-const recovery = new Map();   // chatId -> { step:'email'|'code', uid, hash, exp, tries }
-const tempMessage = (u, d, pw) => `🔑 <b>Temporary password</b>\nLogin: <code>${esc(u.email)}</code>${d.username ? `  or  <code>${esc(d.username)}</code>` : ''}\nPassword: <code>${esc(pw)}</code>\nYou will be asked to set a new password immediately after you sign in.`;
+// Password-recovery state lives in Firestore (tgRecovery/{chat}), so a server restart or sleep between
+// "the code was e-mailed" and "the person types it" no longer loses it (it used to be in memory only).
+const recCache = new Map();   // chatId -> { step:'email'|'code', uid, hash, exp, tries }
+async function recDel(chat) { recCache.delete(chat); await db.doc('tgRecovery/' + chat).delete().catch(() => {}); }
+async function recGet(chat) {
+  let st = recCache.get(chat);
+  if (!st) {
+    try { const d = await db.doc('tgRecovery/' + chat).get(); st = d.exists ? d.data() : null; } catch (e) { console.error('tgRecovery read:', e.message); }
+    if (st) recCache.set(chat, st);
+  }
+  if (st && st.exp < Date.now()) { await recDel(chat); return null; }
+  return st || null;
+}
+async function recSet(chat, st) {
+  recCache.set(chat, st); if (recCache.size > 2000) recCache.clear();
+  await db.doc('tgRecovery/' + chat).set(st).catch(e => console.error('tgRecovery write:', e.message));
+}
+const tempMessage = (lang, u, d, pw) => { const T = TEMPT[lang] || TEMPT.en; return `🔑 <b>${T.h}</b>\n${T.login}: <code>${esc(u.email)}</code>${d.username ? `  ${T.or}  <code>${esc(d.username)}</code>` : ''}\n${T.pw}: <code>${esc(pw)}</code>\n${T.note}`; };
 
 async function recoveryEmail(chat, text, lang, from) {
   const email = lower(text);
   if (!isEmail(email)) return say(chat, tx(lang, 'badEmail'));
-  if (!allow('botfg:' + email, 3, 3600e3) || !allow('botfg:' + chat, 6, 3600e3)) { recovery.delete(chat); return say(chat, tx(lang, 'rate')); }
+  if (!allow('botfg:' + email, 3, 3600e3) || !allow('botfg:' + chat, 6, 3600e3)) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
   const u = await findUser(email), d = u ? ((await db.doc('users/' + u.uid).get()).data() || {}) : {};
-  if (u && !mailOn) {
-    // No e-mail service: the only proof we have is that this Telegram chat is already linked to that account.
-    if ((await chatOf(u.uid)) === chat) { recovery.delete(chat); return say(chat, tempMessage(u, d, await issueTemp(u.uid))); }
-    recovery.delete(chat);
-    for (const c of await supportChats()) await say(c, `🆘 Password help for ${esc(email)} requested from Telegram @${esc(from)} (chat ${chat}). E-mail is not configured, could not verify.`);
-    return say(chat, tx(lang, 'noMail'));
+  const linkedHere = !!u && (await chatOf(u.uid)) === chat;   // this chat was connected to the account from inside the site
+  if (!u && !mailOn) { await recDel(chat); return say(chat, tx(lang, 'noMail')); }
+  let code = null, sent = false;
+  if (u && mailOn) { code = String(crypto.randomInt(100000, 1000000)); sent = await mail(u.email, MAILT.code[lang].s, MAILT.code[lang].b(code)); }
+  if (u && !sent) {
+    // The e-mail did NOT go out. Before, the bot still said "I sent a code" and the person waited for nothing.
+    refund('botfg:' + email); refund('botfg:' + chat);
+    await recDel(chat);
+    if (linkedHere) return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid)));   // the linked Telegram chat is proof enough
+    for (const c of await supportChats()) await say(c, `🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): ${mailOn ? 'the e-mail could not be sent — ' + esc(lastMailErr || 'unknown error') : 'e-mail is not configured'}. Check the Render logs and the e-mail settings.`);
+    return say(chat, tx(lang, mailOn ? 'mailFail' : 'noMail'));
   }
-  let hash = null;
-  if (u) {
-    const code = String(crypto.randomInt(100000, 1000000));
-    const sent = await mail(u.email, 'KinoQuiz: your verification code', `Your KinoQuiz Telegram verification code: ${code}\n\nType it in the bot within 10 minutes. If you did not ask for it, ignore this e-mail.\n\n— KinoQuiz`);
-    if (sent) hash = sha(code);
-  }
-  if (u && !hash) for (const c of await adminChats()) await say(c, `⚠️ Could not e-mail a recovery code to ${esc(email)} (check SMTP settings on Render).`);
   // Same reply whether or not the e-mail exists (no account guessing).
-  recovery.set(chat, { step: 'code', uid: hash ? u.uid : null, hash, exp: Date.now() + 600000, tries: 0 });
-  if (recovery.size > 2000) recovery.clear();
+  await recSet(chat, { step: 'code', uid: sent ? u.uid : null, hash: sent ? sha(code) : null, exp: Date.now() + 600000, tries: 0 });
   return say(chat, tx(lang, 'codeSent'));
 }
 async function recoveryCode(chat, text, lang) {
-  const st = recovery.get(chat);
-  if (!st || st.exp < Date.now()) { recovery.delete(chat); return say(chat, tx(lang, 'expired')); }
-  if (!/^\d{6}$/.test(text)) return say(chat, tx(lang, 'askCode'));
-  if (++st.tries > 5) { recovery.delete(chat); return say(chat, tx(lang, 'rate')); }
-  if (!st.uid || !st.hash || !sameHash(st.hash, sha(text))) return say(chat, tx(lang, 'badCode'));
-  recovery.delete(chat);
+  const st = await recGet(chat);
+  if (!st) return say(chat, tx(lang, 'expired'));
+  const code = text.replace(/[\s-]/g, '');   // "123 456" and "123-456" work too
+  if (!/^\d{6}$/.test(code)) return say(chat, tx(lang, 'askCode'));
+  if (++st.tries > 5) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
+  if (!st.uid || !st.hash || !sameHash(st.hash, sha(code))) { await recSet(chat, st); return say(chat, tx(lang, 'badCode')); }
+  await recDel(chat);
   const u = await auth.getUser(st.uid), d = (await db.doc('users/' + st.uid).get()).data() || {};
-  return say(chat, tempMessage(u, d, await issueTemp(st.uid)));
+  return say(chat, tempMessage(lang, u, d, await issueTemp(st.uid)));
+}
+
+// Connect this Telegram chat to the account that created the code on the site (/start link_CODE or /link CODE).
+async function linkAccount(chat, from, lang, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  const s = await db.doc('tgCodes/' + code).get();
+  if (!s.exists || s.data().exp < Date.now()) return say(chat, tx(lang, 'linkExpired'));
+  const old = await db.collection('tgLinks').where('chatId', '==', chat).get();
+  await Promise.all(old.docs.filter(d => d.id !== s.data().uid).map(d => d.ref.delete()));
+  await db.doc('tgLinks/' + s.data().uid).set({ chatId: chat, username: from, at: Date.now() });
+  await s.ref.delete();
+  return say(chat, tx(lang, 'linked'));
+}
+
+// The language picker (Uzbek / Russian / English). What the person asked for is kept in the button, and continues after the choice.
+const PAY_RE = /^\/start pay_([A-Za-z0-9]{6})$/, LINK_RE = /^\/start link_([A-Za-z0-9]{4,12})$|^\/link(?:@\w+)?\s+([A-Za-z0-9]{4,12})$/i;
+async function askLang(chat, text) {
+  const t = String(text || '').trim(), pay = t.match(PAY_RE), lk = t.match(LINK_RE);
+  let p = '';   // '' = show the welcome after the choice, 'n' = only change the language
+  if (pay) p = 'P' + pay[1];
+  else if (lk) p = 'L' + (lk[1] || lk[2]);
+  else if (/^\/(forgot|reset)(@\w+)?$/i.test(t) || /^\/start forgot$/i.test(t)) p = 'f';
+  else if (/^\/lang(uage)?(@\w+)?$/i.test(t)) p = 'n';
+  return say(chat, TX.chooseLang.en, { reply_markup: { inline_keyboard: LANGS.map(l => [{ text: LANG_BTN[l], callback_data: 'lang:' + l + ':' + p }]) } });
+}
+async function handleLangPick(cb, lang, payload) {
+  tg('answerCallbackQuery', { callback_query_id: cb.id }).catch(() => {});
+  const chat = cb.message?.chat?.id;
+  if (!chat || cb.message.chat.type !== 'private' || !LANGS.includes(lang)) return;
+  await saveLang(chat, lang);
+  await tg('editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: tx(lang, 'langSet') }).catch(() => {});   // also removes the buttons
+  if (payload === 'n') return;
+  const next = payload === 'f' ? '/forgot' : /^L[A-Za-z0-9]{4,12}$/.test(payload) ? '/start link_' + payload.slice(1) : /^P[A-Za-z0-9]{6}$/.test(payload) ? '/start pay_' + payload.slice(1) : '/start';
+  return handleText(chat, next, cb.from?.username || '', lang);
+}
+
+async function handleText(chat, text, from, lang) {
+  if (PAY_RE.test(text)) {                                      // "Pay in Telegram" link from the site
+    if (limited(chat)) return;
+    const q = await db.collection('orders').where('code', '==', text.slice(-6).toUpperCase()).limit(1).get();
+    if (q.empty) return say(chat, tx(lang, 'noOrder'));
+    const o = q.docs[0].data();
+    await q.docs[0].ref.update({ chatId: chat, tgUser: from });
+    return say(chat, o.pay === 'paid' ? tx(lang, 'alreadyPaid') : payInstructions(lang, o));
+  }
+  const lk = text.match(LINK_RE);                               // account linking: the site's button or "/link CODE"
+  if (lk) return linkAccount(chat, from, lang, lk[1] || lk[2]);
+  const cmd = (text.match(/^\/(\w+)(?:@\w+)?(?:\s+(.*))?$/s) || [])[1]?.toLowerCase();
+  const arg = (text.match(/^\/\w+(?:@\w+)?\s+(.*)$/s) || [])[1] || '';
+  if (cmd === 'link') return say(chat, tx(lang, 'linkUsage'));
+  if (cmd === 'cancel') { await recDel(chat); return say(chat, tx(lang, 'cancel')); }
+  if (cmd === 'lang' || cmd === 'language') return askLang(chat, '/lang');
+  if (cmd === 'forgot' || cmd === 'reset' || (cmd === 'start' && arg.trim() === 'forgot')) {   // password recovery by bot
+    await recSet(chat, { step: 'email', exp: Date.now() + 600000 });
+    return say(chat, tx(lang, 'askEmail'));
+  }
+  if (cmd === 'unlink') {
+    const q = await db.collection('tgLinks').where('chatId', '==', chat).get();
+    if (q.empty) return say(chat, tx(lang, 'notLinked'));
+    await Promise.all(q.docs.map(d => d.ref.delete())); return say(chat, tx(lang, 'unlinked'));
+  }
+  if (cmd === 'start' || cmd === 'help') return say(chat, esc(tx(lang, 'welcome')));
+  const st = await recGet(chat);
+  if (st) return st.step === 'email' ? recoveryEmail(chat, text, lang, from) : recoveryCode(chat, text, lang);
+  if (/^\d{6}$/.test(text.replace(/[\s-]/g, ''))) return say(chat, tx(lang, 'expired'));
+  if (cmd) return say(chat, esc(tx(lang, 'welcome')));
+  if (limited(chat)) return;
+  if (SUPPORT_GROUP) {
+    const hm = await db.doc('humanMode/' + chat).get().catch(() => null);
+    if (hm && hm.exists && hm.data().until > Date.now()) { await say(SUPPORT_GROUP, `💬 <b>Customer message</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`); return; }
+  }
+  tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
+  const answer = await ai(chat, text, lang);
+  if (!answer || answer.includes('[[HANDOFF]]')) {
+    for (const c of await supportChats()) await say(c, `💬 <b>Support request</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`);
+    return say(chat, tx(lang, 'handoff'));
+  }
+  say(chat, esc(answer));
+  if (SUPPORT_GROUP && E.SUPPORT_FORWARD_ALL === '1') say(SUPPORT_GROUP, `👤 <b>@${esc(from || 'user')}</b> (chat ${chat}):\n${esc(text)}\n\n🤖 ${esc(answer)}`);
 }
 
 app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
@@ -750,54 +901,11 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
   }
   if (!m || m.chat?.type !== 'private') return;
   if (!m.text) return (m.photo || m.document) ? handleReceipt(m).catch(e => console.error(e)) : undefined;
-  const chat = m.chat.id, text = m.text.trim(), from = m.from?.username || '', lang = langOf(m);
+  const chat = m.chat.id, text = m.text.trim(), from = m.from?.username || '';
   try {
-    if (/^\/start pay_[A-Za-z0-9]{6}$/.test(text)) {            // "Pay in Telegram" link from the site
-      if (limited(chat)) return;
-      const q = await db.collection('orders').where('code', '==', text.slice(-6).toUpperCase()).limit(1).get();
-      if (q.empty) return say(chat, tx(lang, 'noOrder'));
-      const o = q.docs[0].data();
-      await q.docs[0].ref.update({ chatId: chat, tgUser: from });
-      return say(chat, o.pay === 'paid' ? tx(lang, 'alreadyPaid') : payInstructions(o.lang || lang, o));
-    }
-    if (text.startsWith('/start link_')) {                       // account linking
-      const code = text.split('link_')[1].trim().toUpperCase(), s = await db.doc('tgCodes/' + code).get();
-      if (!s.exists || s.data().exp < Date.now()) return say(chat, tx(lang, 'linkExpired'));
-      const old = await db.collection('tgLinks').where('chatId', '==', chat).get();
-      await Promise.all(old.docs.filter(d => d.id !== s.data().uid).map(d => d.ref.delete()));
-      await db.doc('tgLinks/' + s.data().uid).set({ chatId: chat, username: from, at: Date.now() });
-      await s.ref.delete(); return say(chat, tx(lang, 'linked'));
-    }
-    const cmd = (text.match(/^\/(\w+)(?:@\w+)?(?:\s+(.*))?$/s) || [])[1]?.toLowerCase();
-    const arg = (text.match(/^\/\w+(?:@\w+)?\s+(.*)$/s) || [])[1] || '';
-    if (cmd === 'cancel') { recovery.delete(chat); return say(chat, tx(lang, 'cancel')); }
-    if (cmd === 'forgot' || cmd === 'reset' || (cmd === 'start' && arg.trim() === 'forgot')) {   // password recovery by bot
-      recovery.set(chat, { step: 'email', exp: Date.now() + 600000 });
-      return say(chat, tx(lang, 'askEmail'));
-    }
-    if (cmd === 'unlink') {
-      const q = await db.collection('tgLinks').where('chatId', '==', chat).get();
-      if (q.empty) return say(chat, tx(lang, 'notLinked'));
-      await Promise.all(q.docs.map(d => d.ref.delete())); return say(chat, tx(lang, 'unlinked'));
-    }
-    if (cmd === 'start' || cmd === 'help') return say(chat, esc(tx(lang, 'welcome')));
-    const st = recovery.get(chat);
-    if (st && st.exp > Date.now()) return st.step === 'email' ? recoveryEmail(chat, text, lang, from) : recoveryCode(chat, text, lang);
-    if (/^\d{6}$/.test(text) && !st) return say(chat, tx(lang, 'expired'));
-    if (cmd) return say(chat, esc(tx(lang, 'welcome')));
-    if (limited(chat)) return;
-    if (SUPPORT_GROUP) {
-      const hm = await db.doc('humanMode/' + chat).get().catch(() => null);
-      if (hm && hm.exists && hm.data().until > Date.now()) { await say(SUPPORT_GROUP, `💬 <b>Customer message</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`); return; }
-    }
-    tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
-    const answer = await ai(chat, text);
-    if (!answer || answer.includes('[[HANDOFF]]')) {
-      for (const c of await supportChats()) await say(c, `💬 <b>Support request</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`);
-      return say(chat, tx(lang, 'handoff'));
-    }
-    say(chat, esc(answer));
-    if (SUPPORT_GROUP && E.SUPPORT_FORWARD_ALL === '1') say(SUPPORT_GROUP, `👤 <b>@${esc(from || 'user')}</b> (chat ${chat}):\n${esc(text)}\n\n🤖 ${esc(answer)}`);
+    const lang = await savedLang(chat);
+    if (!lang) { if (limited(chat)) return; return await askLang(chat, text); }   // first contact: the person picks Uzbek / Russian / English
+    return await handleText(chat, text, from, lang);
   } catch (e) { console.error(e); }
 });
 
@@ -827,6 +935,13 @@ app.listen(E.PORT || 3000, async () => {
     // Free Render sleeps after 15 min without traffic; pinging ourselves keeps the bot awake.
     setInterval(() => fetch(PUBLIC + '/healthz').catch(() => {}), 10 * 60 * 1000);
   } else console.log('PUBLIC_URL / RENDER_EXTERNAL_URL not set: Telegram webhook not registered');
+  const CMDS = {
+    en: [['start', 'Start / help'], ['forgot', 'Recover your password'], ['lang', 'Change language'], ['unlink', 'Disconnect this chat from your account']],
+    ru: [['start', 'Начать / справка'], ['forgot', 'Восстановить пароль'], ['lang', 'Сменить язык'], ['unlink', 'Отключить чат от аккаунта']],
+    uz: [['start', 'Boshlash / yordam'], ['forgot', 'Parolni tiklash'], ['lang', 'Tilni o‘zgartirish'], ['unlink', 'Chatni hisobdan uzish']]
+  };
+  tg('setMyCommands', { commands: CMDS.en.map(([command, description]) => ({ command, description })) }).catch(() => {});
+  for (const l of ['ru', 'uz']) tg('setMyCommands', { language_code: l, commands: CMDS[l].map(([command, description]) => ({ command, description })) }).catch(() => {});
   await ensureOwners();
   await publishRules();
   news.start();

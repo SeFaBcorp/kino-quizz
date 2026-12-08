@@ -1,3 +1,20 @@
+## Bot language + forgot-password fixes (v30)
+**Language.** The first time someone opens the bot (any entry: /start, /forgot, a "Pay in Telegram" link, the site's Connect button) it shows three buttons: **O‘zbekcha / Русский / English**. The choice is saved (Firestore `tgPrefs/{chat}`) and used for every bot message, the AI answers, the order/payment messages and the e-mails the bot sends. What the person asked for continues right after they choose. `/lang` changes it later. The old behaviour (guessing from the phone's language) is only a fallback for receipt photos sent before a language was chosen. The command menu (the `/` button) is registered in the three languages too.
+
+**Why the e-mail never arrived while the bot said it was sent.** When sending failed, the bot still answered "I sent a 6-digit code" and only warned admins who had linked Telegram. Now:
+- if the e-mail fails the person is told (`could not send the e-mail right now`), their tries are not used up, and the team chat (`SUPPORT_GROUP_ID`, or linked admins) gets a message with the real reason (for example `gmail-relay 200 bad secret`);
+- if the person's Telegram chat is already linked to that account, the bot gives the temporary password directly when e-mail is down;
+- every failed Telegram send is now written to the Render log instead of disappearing;
+- the code can be typed as `123 456` or `123-456`;
+- the "I sent a code" message also says to check Spam;
+- the e-mails themselves (verification code, temporary password) are in Uzbek / Russian / English; the site passes the language the visitor is using.
+
+**Recovery no longer breaks on restart.** The "e-mail -> code" step used to live in server memory, so a Render restart or sleep in between made the code useless. It is now stored in Firestore (`tgRecovery/{chat}`, 10 minutes, 5 tries).
+
+**`/link CODE` now works.** The site tells people to send `/link CODE` when Telegram does not open, but the bot only understood the `/start link_CODE` deep link.
+
+**If the e-mail still does not arrive**, look at Render -> Logs: `e-mail: gmail-relay` must appear at start-up, and a line `mail failed: ...` gives the exact reason. For the Gmail relay: Apps Script -> Deploy -> *Manage deployments* -> edit -> **New version**, *Who has access: Anyone*, and `SECRET` in the script must equal `MAIL_WEBHOOK_SECRET` on Render.
+
 ## SEO (v28)
 `seo.js` gives every language its own address and proper tags: `/uz/ /ru/ /en/` (the app, with title, description, canonical, hreflang, Open Graph, JSON-LD), content pages `/{lang}/kino-viktorina`, `marvel-quiz`, `dostlar-bilan-oynash`, `kino-yangiliklari` (+ one page per news story), `/sitemap.xml`, `/robots.txt`. `/` shows the Uzbek version.
 After deploying:
