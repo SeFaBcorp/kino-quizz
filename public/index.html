@@ -1924,7 +1924,7 @@ function roundQuestion(i,j){
   var ph=i===2?'https://youtu.be/...  or  https://open.spotify.com/track/...':'https://...';
   media='<label class="media-field">'+ml+'<input type="url" name="media'+i+'_'+j+'" placeholder="'+ph+'" inputmode="url"></label><label class="media-field">'+(uz?'Yoki fayl yuklang':ru?'Или загрузите файл':'Or upload a file')+'<input type="file" name="upload'+i+'_'+j+'" accept="'+(i===1?'image/*':'audio/*')+'"></label>'+(i===2?'<p class="media-help">'+(uz?'YouTube va Spotify player savol ichida ko‘rinadi. Spotify track, album yoki playlist havolasini qo‘ying.':ru?'Проигрыватель YouTube и Spotify появится прямо в вопросе. Вставьте ссылку на трек, альбом или плейлист Spotify.':'YouTube and Spotify players appear inside the question. Paste a Spotify track, album or playlist link.')+'</p>':'');
  }
- return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+qlabel+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'"></textarea></label>'+media+'<label>'+(i===4?(uz?'Qahramon':ru?'Персонаж':'Character'):alabel)+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" autocomplete="off"></label>'+(i===4?'<label>'+(uz?'Narsa':ru?'Предмет':'Object')+'<input type="text" name="answerb'+i+'_'+j+'" placeholder="'+(uz?'Narsa nomi (masalan: bolg‘a)':ru?'Название предмета (например: молот)':'Object name (e.g. hammer)')+'" autocomplete="off"></label>':'')+'<p class="media-help">'+(uz?'Muqobil javoblar uchun | belgisidan foydalaning, masalan: Garri Potter | Harry Potter':ru?'Для альтернативных ответов используйте |, например: Гарри Поттер | Harry Potter':'Accept alternatives with | , e.g. Spider-Man | Spiderman. Small typos in long titles are forgiven.')+'</p></div>';
+ return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+qlabel+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'"></textarea></label>'+media+'<label>'+(i===4?(uz?'Qahramon':ru?'Персонаж':'Character'):alabel)+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" autocomplete="off"></label>'+(i===4?'<label>'+(uz?'Narsa':ru?'Предмет':'Object')+'<input type="text" name="answerb'+i+'_'+j+'" placeholder="'+(uz?'Narsa nomi (masalan: bolg‘a)':ru?'Название предмета (например: молот)':'Object name (e.g. hammer)')+'" autocomplete="off"></label>':'')+'<p class="media-help">'+(uz?'Muqobil javoblar uchun | belgisidan foydalaning, masalan: Garri Potter | Harry Potter':ru?'Для альтернативных ответов используйте |, например: Гарри Поттер | Harry Potter':'Accept alternatives with | , e.g. Spider-Man | Человек-паук. Typos, Latin/Cyrillic spelling (Harry = Гарри = Xarri), spacing and number forms (2 = II = two) are accepted automatically, and when you save, the server adds English / Russian / Uzbek translations of every answer (voqelik = reality = реальность).')+'</p></div>';
 }
 function renumberRound(box,ri){Array.prototype.forEach.call(box.querySelectorAll('.round-question'),function(card,j){var h4=card.querySelector('h4');h4.textContent=h4.textContent.replace(/\d+\s*$/,String(j+1).padStart(2,'0'));card.querySelectorAll('[name]').forEach(function(el){var m=el.name.match(new RegExp('^(q|media|upload|answerb|answer)'+ri+'_\\d+(?:_(\\d+))?$'));if(m)el.name=m[1]+ri+'_'+j+(m[2]!==undefined?'_'+m[2]:'')});var add=card.querySelector('[data-a=addactorslot]');if(add)add.dataset.v=String(j)})}
 
@@ -2037,18 +2037,90 @@ async function startPlay(id,players){
  }catch(err){console.error(err);toast('Could not load an uploaded clue. Please reopen the collection.');}
 }
 function safeUrl(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:''}
-function normalizeAnswer(value){return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[“”‘’'".,!?;:()\[\]{}]/g,'').replace(/[-–—_&]/g,' ').replace(/\s+/g,' ').trim()}
-function lev(a,b){var m=a.length,n=b.length,row=[],i,j,prev,tmp;for(j=0;j<=n;j++)row[j]=j;for(i=1;i<=m;i++){prev=row[0];row[0]=i;for(j=1;j<=n;j++){tmp=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a.charAt(i-1)===b.charAt(j-1)?0:1));prev=tmp}}return row[n]}
-/* Accepts alternatives written as "A | B", ignores a leading article, forgives a small typo in long titles (never when digits are involved, so "Toy Story 2" is not "Toy Story 3"). */
+/* ===== Answer matching: Uzbek / Russian / English, Latin + Cyrillic, typos, spacing, word order =====
+   Both the typed text and the stored answer are turned into the same phonetic "key" (Cyrillic -> Latin, ' o‘ g‘ ' -> o g,
+   q=k, w=v, y=i, x/h, c/k/s, sh/ch/zh/kh/th/ph, doubled letters, roman and spelled-out numbers, a leading "the") and then compared
+   with a typo allowance that grows with the length of the answer. Numbers must always match exactly ("Toy Story 2" is not "Toy Story 3"). */
+var KQ_CYR={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ъ':'','ы':'i','ь':'','э':'e','ю':'yu','я':'ya','ғ':'g','қ':'k','ҳ':'h','ң':'n','ў':'o','і':'i','ї':'yi','є':'ye','ґ':'g','ә':'a','ө':'o','ү':'u','һ':'h'};
+var KQ_NUM={one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',
+ 'один':'1','одна':'1','одно':'1','два':'2','две':'2','три':'3','четыре':'4','пять':'5','шесть':'6','семь':'7','восемь':'8','девять':'9','десять':'10',
+ bir:'1',ikki:'2',uch:'3',tort:'4',besh:'5',olti:'6',yetti:'7',sakkiz:'8',toqqiz:'9'};
+var KQ_ROMAN={ii:'2',iii:'3',iv:'4',vi:'6',vii:'7',viii:'8',ix:'9'};
+function kqTokens(value){
+ var s=String(value==null?'':value).toLowerCase().replace(/ё/g,'ё');
+ s=s.replace(/[‘’ʻʼʹ′'`´]/g,'');                        // o‘ g‘ o' o` -> o g ; don't -> dont
+ s=s.replace(/[\p{P}\p{S}_]/gu,' ').replace(/\s+/g,' ').trim();
+ var tk=s?s.split(' '):[];
+ if(tk.length>1&&/^(the|a|an)$/.test(tk[0]))tk.shift();
+ return tk.map(function(w,i){if(KQ_NUM[w]!=null)return KQ_NUM[w];if(tk.length>1&&i>0&&KQ_ROMAN[w])return KQ_ROMAN[w];return w}).map(kqFold).filter(Boolean);
+}
+function kqFold(w){
+ w=w.replace(/[а-яёіїєґғқҳңўәөүһ]/g,function(c){var m=KQ_CYR[c];return m==null?c:m});
+ w=w.replace(/ß/g,'ss').replace(/æ/g,'ae').replace(/œ/g,'oe').replace(/ø/g,'o').replace(/ł/g,'l').replace(/đ/g,'d').replace(/ı/g,'i');
+ w=w.normalize('NFD').replace(/[̀-ͯ]/g,'');
+ w=w.replace(/^x(?=[aeiou])/,'h')                                                        // Uzbek "xalq"; English "X-Men" keeps ks below
+  .replace(/sch/g,'sh').replace(/tch/g,'ch').replace(/zh/g,'j').replace(/dj/g,'j').replace(/kh/g,'h').replace(/th/g,'t').replace(/ph/g,'f').replace(/ck/g,'k').replace(/ts/g,'s')
+  .replace(/sh/g,'S').replace(/ch/g,'C').replace(/c(?=[eiy])/g,'s').replace(/c/g,'k')
+  .replace(/x/g,'ks').replace(/q/g,'k').replace(/w/g,'v').replace(/y/g,'i').replace(/g/g,'h')
+  .replace(/ee/g,'i').replace(/oo/g,'u').replace(/(.)\1+/g,'$1');
+ return w.replace(/[^a-z0-9SCĀ-￿]/g,'');
+}
+function kqDist(a,b){                                                                  // Damerau-Levenshtein: a swapped pair of letters ("Tohr") counts as ONE mistake
+ var m=a.length,n=b.length,d=[],i,j,c;if(!m)return n;if(!n)return m;
+ for(i=0;i<=m;i++){d[i]=[i];}for(j=1;j<=n;j++)d[0][j]=j;
+ for(i=1;i<=m;i++)for(j=1;j<=n;j++){c=a.charAt(i-1)===b.charAt(j-1)?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a.charAt(i-1)===b.charAt(j-2)&&a.charAt(i-2)===b.charAt(j-1))d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
+ return d[m][n];
+}
+function kqTol(n){return n<=4?0:n<=9?1:n<=15?2:3}                                      // allowed mistakes by answer length
+function kqSame(a,b){
+ if(!a||!b)return false;if(a===b)return true;
+ if((a.match(/\d+/g)||[]).join()!==(b.match(/\d+/g)||[]).join())return false;       // numbers must match exactly
+ var t=kqTol(Math.max(a.length,b.length));
+ if(!t)return a.length>=3&&a.length===b.length&&kqSwap(a,b);                                // short names: only a swapped pair of letters is forgiven
+ return kqDist(a,b)<=t;
+}
+function kqSwap(a,b){for(var i=0;i<a.length-1;i++)if(a.charAt(i)!==b.charAt(i)){return a.charAt(i)===b.charAt(i+1)&&a.charAt(i+1)===b.charAt(i)&&a.slice(i+2)===b.slice(i+2)}return false}
+var KQ_CYR_RE=/[а-яёіїєґғқҳңўәөүһ]/i;
+function kqFlat(s){return s.replace(/[aeiou]/g,'a')}                                    // used only when one side is Cyrillic and the other Latin: "Джек" ~ "Jack", "Сэм" ~ "Sam"
+function kqVariantMatch(input,variant){
+ var x=kqTokens(input),y=kqTokens(variant);if(!x.length||!y.length)return false;
+ var xs=x.join(''),ys=y.join('');
+ if(kqSame(xs,ys))return true;
+ if(x.length>1&&x.length===y.length&&kqSame(x.slice().sort().join(''),y.slice().sort().join('')))return true;     // "Nolan Christopher"
+ if(KQ_CYR_RE.test(input)!==KQ_CYR_RE.test(variant)){var fx=kqFlat(xs),fy=kqFlat(ys);if(fx.length>=3&&kqSame(fx,fy))return true}
+ return false;
+}
+/* Alternatives are written "A | B"; a bracket note such as "Tom Holland (Spider-Man)" may be left out by the player. */
 function answerMatches(input,answer){
- var strip=function(s){return normalizeAnswer(s).replace(/^(the|a|an)\s+/,'')},x=strip(input);
- if(!x)return false;
- return String(answer||'').split('|').some(function(v){var y=strip(v);if(!y)return false;if(x===y)return true;if(/\d/.test(x+y))return false;if(y.length>=6&&x.length>=4)return lev(x,y)<=(y.length>=12?2:1);return false});
+ if(!String(input||'').trim())return false;
+ return String(answer||'').split('|').some(function(v){
+  v=v.trim();if(!v)return false;
+  if(kqVariantMatch(input,v))return true;
+  var bare=v.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g,' ').trim();
+  return bare&&bare!==v?kqVariantMatch(input,bare):false;
+ });
+}
+/* On save: ask the server to translate every answer (EN / RU / UZ) and add the results as extra accepted answers ("voqelik | reality | реальность"). If the AI is off or fails, the quiz saves as typed. */
+async function kqAddTranslations(items,status){
+ var api=kq();if(!api||!api.translateAnswers)return;
+ var texts=[],seen={};
+ items.forEach(function(it){['answer','answer2'].forEach(function(k){var a=it[k];if(!a)return;a.split('|').forEach(function(v){v=v.trim();if(v&&!/^\d+$/.test(v)&&!seen[v.toLowerCase()]){seen[v.toLowerCase()]=1;texts.push(v)}})})});
+ if(!texts.length)return;
+ try{
+  status(L('Javoblar tarjima qilinmoqda…','Переводим ответы…','Translating answers…'));
+  var tr={},r;
+  for(var s=0;s<texts.length;s+=60){var part=texts.slice(s,s+60);r=await api.translateAnswers(part);if(!r||!r.ok)return;part.forEach(function(v,i){tr[v.toLowerCase()]=r.tr[i]||[]})}
+  items.forEach(function(it){['answer','answer2'].forEach(function(k){
+   if(!it[k])return;var have=it[k].split('|').map(function(v){return v.trim()}).filter(Boolean),out=have.slice();
+   have.forEach(function(v){(tr[v.toLowerCase()]||[]).forEach(function(x){if(!out.some(function(o){return answerMatches(x,o)}))out.push(x)})});
+   it[k]=out.join(' | ');
+  })});
+ }catch(e){console.warn('answer translation skipped',e)}
 }
 /* Round 5: the player names the CHARACTER and the OBJECT. One box, e.g. "Thor, hammer" (any order; comma, +, & , 'va', 'and', 'и' or just a space). */
 function pairMatches(input,a1,a2){
  var raw=String(input||'').trim();if(!raw)return false;
- var parts=raw.split(/\s*(?:[,;+\/&]|\s-\s|\s(?:va|and|и)\s)\s*/i).map(function(x){return x.trim()}).filter(Boolean),cands=[],k,words=raw.split(/\s+/);
+ var parts=raw.split(/\s*(?:[,;+\/&]|\s-\s|\s(?:va|and|bilan|и|с)\s)\s*/i).map(function(x){return x.trim()}).filter(Boolean),cands=[],k,words=raw.split(/\s+/);
  for(k=1;k<parts.length;k++)cands.push([parts.slice(0,k).join(' '),parts.slice(k).join(' ')]);
  for(k=1;k<words.length;k++)cands.push([words.slice(0,k).join(' '),words.slice(k).join(' ')]);
  return cands.some(function(c){return(answerMatches(c[0],a1)&&answerMatches(c[1],a2))||(answerMatches(c[0],a2)&&answerMatches(c[1],a1))});
@@ -2576,6 +2648,7 @@ document.addEventListener('submit',async function(e){
    if(JSON.stringify(items).length>900000)throw new Error('This collection is too large to save (pictures are stored inside it). Use links for some pictures or remove a few.');
    var title=g('title');if(!title){curCard=f.querySelector('[name=title]');throw new Error(L('To‘plam nomini kiriting.','Введите название подборки.','Please enter a collection title.'))}
    var price=Math.max(0,parseFloat(g('price'))||0);
+   await kqAddTranslations(items,status);
    S.cols.push({id:'c'+Date.now(),title:title,paid:price>0,price:price,items:items});sv('cols',S.cols);S.view='quiz';S.q='';if(location.hash.slice(1)!=='quiz')location.hash='quiz';render();toast(t('added'));
   }catch(err){
    var msg=err.message||'Could not save this collection.';status(msg,true);toast(msg,6000);

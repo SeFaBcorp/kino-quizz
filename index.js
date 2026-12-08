@@ -826,6 +826,36 @@ async function ai(chatId, text, lang) {
   h.push({ role: 'assistant', content: out }); history.set(chatId, h.slice(-10)); if (history.size > 2000) history.clear(); return out;
 }
 
+/* Quiz studio: when a collection is saved, every answer is translated into the other two languages (English / Russian / Uzbek Latin)
+   and stored as extra accepted answers, so "voqelik", "reality" and "реальность" are all correct. */
+async function aiTranslateAnswers(list) {
+  const system = 'You help a movie-quiz site accept answers in several languages. For EACH numbered input (a movie title, character, person, object or ordinary word) give the other-language forms a player might type: English, Russian (Cyrillic) and Uzbek (Latin script, e.g. o‘, g‘, sh, ch). Include only real translations or the widely used local name. Never repeat the input itself. Names that are the same in Latin script in all languages need only the Russian Cyrillic form. If there is nothing to add, use an empty array. Reply with ONLY a JSON array: one array of strings per input, same order, at most 4 strings each, no comments.';
+  const user = list.map((a, i) => (i + 1) + '. ' + a).join('\n');
+  let out = '';
+  try {
+    if (PROVIDER === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
+        body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 4000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+      const r = await res.json().catch(() => ({})); out = (r.choices?.[0]?.message?.content || '').trim();
+    } else {
+      const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, system, messages: [{ role: 'user', content: user }] }) });
+      const r = await res.json().catch(() => ({})); out = (Array.isArray(r.content) ? r.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
+    }
+    const a = out.indexOf('['), b = out.lastIndexOf(']');
+    const arr = JSON.parse(out.slice(a, b + 1));
+    if (!Array.isArray(arr) || arr.length !== list.length) return null;
+    return arr.map(x => (Array.isArray(x) ? x : []).map(v => String(v || '').replace(/[|\n\r]/g, ' ').trim()).filter(v => v && v.length <= 80).slice(0, 4));
+  } catch (e) { console.error('translate-answers failed:', e.message); return null; }
+}
+app.post('/api/translate-answers', needUser, wrap(async (req, res) => {
+  if (!allow('tra:' + req.user.uid, 30, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const list = (Array.isArray(req.body?.answers) ? req.body.answers : []).slice(0, 120).map(x => String(x || '').slice(0, 120).trim());
+  if (!list.length || !AI_KEY) return res.json({ ok: false, tr: list.map(() => []) });
+  const tr = await aiTranslateAnswers(list);
+  res.json(tr ? { ok: true, tr } : { ok: false, tr: list.map(() => []) });
+}));
+
 // Automatic, translated movie news (Variety, Deadline, THR, IMDb News, Screen Daily) - see news.js
 const news = setupNews({ app, db, needUser, wrap, allow, provider: PROVIDER, key: AI_KEY, model: E.NEWS_AI_MODEL || E.AI_MODEL, openaiModel: E.NEWS_AI_MODEL || E.OPENAI_MODEL, env: E, onNew: stories => broadcastNews(stories) });
 

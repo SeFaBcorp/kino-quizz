@@ -71,6 +71,7 @@ window.addEventListener('load',function(){
   },
   placeOrder:function(o){return call('/api/place-order','POST',o)},
   changeUsername:function(name){return call('/api/username','POST',{username:name})},
+  translateAnswers:function(list){return call('/api/translate-answers','POST',{answers:list})},
   mediaInfo:function(url){return call('/api/media-info?url='+encodeURIComponent(url),'GET')},
   listAdmins:function(){return call('/api/admins','GET')},
   friends:function(){return call('/api/friends','GET')},
