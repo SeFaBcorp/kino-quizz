@@ -4,7 +4,9 @@
      2. asks the same AI you already use for the bot to translate each new headline + short summary into
         Uzbek (Latin), Russian and English and to pick a category,
      3. saves it in Firestore `news` (the site already listens to that collection),
-     4. links back to the original story (only headline + short summary are stored, never the full article).
+     3b. keeps ONLY big stories: the AI scores every story 1-5 for how huge/famous it is and only 4-5 are published
+      (set NEWS_MIN_IMPORTANCE=3 to let more through). Without an AI key a keyword list of famous franchises/stars/events is used.
+   4. links back to the original story (only headline + short summary are stored, never the full article).
    Stories an admin deletes never come back (their ids are remembered in newsMeta/seen). */
 import crypto from 'crypto';
 
@@ -26,6 +28,21 @@ const DEFAULT_FEEDS = [
   { name: 'BBC Sport Football', site: 'https://www.bbc.com/sport/football', url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', cat: 'football' },
   { name: 'BBC Sport F1', site: 'https://www.bbc.com/sport/formula1', url: 'https://feeds.bbci.co.uk/sport/formula1/rss.xml', cat: 'f1' },
 ];
+
+
+// Used only when no AI key is set: a story must mention something truly famous to be published.
+const BIG = new RegExp([
+  'marvel', 'avengers', 'spider-?man', 'iron man', '\\bthor\\b', 'black panther', 'deadpool', 'guardians of the galaxy', 'x-men', 'mcu', 'doomsday', 'secret wars',
+  'dc studios', 'dcu', 'batman', 'superman', 'joker', 'star wars', 'lord of the rings', 'harry potter', 'game of thrones', 'house of the dragon', 'stranger things',
+  'avatar', 'mission: impossible', 'fast (&|and) furious', 'john wick', 'jurassic', 'james bond', 'dune', 'barbie', 'oppenheimer', 'toy story', 'frozen', 'shrek',
+  'oscars?', 'academy awards?', 'golden globes?', 'emmys?', 'cannes', 'venice film', 'bafta', 'box office record', 'highest-grossing', 'billion',
+  'nolan', 'spielberg', 'scorsese', 'tarantino', 'cameron', 'villeneuve', 'dicaprio', 'tom cruise', 'brad pitt', 'zendaya', 'timoth[eé]e chalamet', 'margot robbie', 'ryan gosling',
+  'robert downey', 'chris (hemsworth|evans|pratt)', 'scarlett johansson', 'keanu reeves', 'dwayne johnson', 'johnny depp', 'will smith', 'angelina jolie', 'taylor swift',
+  'netflix', 'disney', 'warner bros', 'paramount', 'sony pictures', 'universal pictures', 'hbo', 'amazon mgm',
+  'dies', 'dead at', 'obituary', 'legend',
+  'messi', 'ronaldo', 'mbapp[eé]', 'haaland', 'champions league', 'world cup', 'euro 20', 'ballon d.or', 'real madrid', 'barcelona', 'manchester (united|city)', 'liverpool', 'arsenal', 'chelsea',
+  'verstappen', 'hamilton', 'leclerc', 'norris', 'ferrari', 'red bull', 'mercedes', 'f1 title', 'world championship',
+].join('|'), 'i');
 
 /* ---------- tiny RSS / Atom parser (no dependencies) ---------- */
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
@@ -68,7 +85,8 @@ export function setupNews({ app, db, needUser, wrap, allow, provider, key, model
     } catch { console.error('NEWS_FEEDS is not valid JSON - using the default feeds'); }
   }
   const REFRESH_MIN = Math.max(15, Number(env.NEWS_REFRESH_MIN || 60));
-  const MAX_PER_SOURCE = Math.min(20, Math.max(1, Number(env.NEWS_MAX_PER_SOURCE || 6)));
+  const MAX_PER_SOURCE = Math.min(30, Math.max(1, Number(env.NEWS_MAX_PER_SOURCE || 14)));   // stories looked at per source; only the big ones are kept
+  const MIN_IMP = Math.min(5, Math.max(1, Number(env.NEWS_MIN_IMPORTANCE || 4)));          // 5 = huge world-famous news, 4 = major, 3 or less = small
   const KEEP_DAYS = Math.max(3, Number(env.NEWS_KEEP_DAYS || 30));
   const ENABLED = env.NEWS_ENABLED !== '0';
 
@@ -98,8 +116,9 @@ export function setupNews({ app, db, needUser, wrap, allow, provider, key, model
 
   const SYSTEM = `You translate movie and TV news for KinoQuiz, a cinema website. The input is a JSON array of {i, title, summary}.
 Return ONLY a JSON array (no markdown, no commentary) with one object per input item:
-{"i":<same i>,"relevant":true|false,"cat":"premieres|actors|awards|casting|festivals|marvel|dc|football|f1","uz":{"title":"","about":""},"ru":{"title":"","about":""},"en":{"title":"","about":""}}
+{"i":<same i>,"relevant":true|false,"imp":1|2|3|4|5,"cat":"premieres|actors|awards|casting|festivals|marvel|dc|football|f1","uz":{"title":"","about":""},"ru":{"title":"","about":""},"en":{"title":"","about":""}}
 Rules:
+- imp: an integer 1-5 = how BIG and famous the story is for a general worldwide audience. 5 = huge global news (a mega-franchise like Marvel/DC/Star Wars/Avatar/Harry Potter/Bond/Spider-Man, a world-famous star or director, the Oscars/Cannes/Golden Globes/Emmys winners and big nominations, record box office, a legend's death, a blockbuster release date or first trailer, a Champions League/World Cup final, Messi/Ronaldo/Mbappe level football news, an F1 title fight, a champion or a team change of Hamilton/Verstappen/Ferrari level). 4 = major news about widely known films, shows, stars or clubs. 3 or lower = anything small or niche: unknown or minor actors, indie or regional films, small festival lineups, reviews of little titles, trade or business minutiae, routine match reports, small transfer rumours, interviews with little-known people, podcasts, lists and listicles. Be strict: most stories are 1-3.
 - relevant=false only if the story has nothing to do with film, TV, streaming, comics/superheroes, football or Formula 1.
 - cat: premieres (releases, trailers, box office, greenlights, deals, TV), actors (people, interviews, obituaries, personal news), awards (Oscars, Emmys, Golden Globes, nominations, wins), casting (casting announcements, new roles, directors attached), festivals (Cannes, Venice, Sundance, Toronto, Berlin, etc.). Pick the closest one.
 - marvel = stories mainly about Marvel Studios, the MCU or Marvel characters; dc = stories mainly about DC Studios, the DCU or DC characters (these two win over every other category). football and f1 are sports: use them only for football (soccer) and Formula 1 stories.
@@ -118,9 +137,11 @@ Rules:
     for (const r of Array.isArray(arr) ? arr : []) {
       if (!r || !Number.isInteger(r.i) || !batch[r.i]) continue;
       if (r.relevant === false) { res.set(r.i, { skip: true }); continue; }
+      const imp = Math.round(Number(r.imp)) || 0;
+      if (imp < MIN_IMP) { res.set(r.i, { skip: true }); continue; }              // not big enough for KinoQuiz
       if (!ok(r.uz) || !ok(r.ru) || !ok(r.en)) continue;
       const cut = (o, n, m) => ({ title: o.title.trim().slice(0, n), about: o.about.trim().slice(0, m) });
-      res.set(r.i, { cat: CATS.includes(r.cat) ? r.cat : 'premieres', tr: { uz: cut(r.uz, 200, 400), ru: cut(r.ru, 200, 400), en: cut(r.en, 200, 400) } });
+      res.set(r.i, { imp, cat: CATS.includes(r.cat) ? r.cat : 'premieres', tr: { uz: cut(r.uz, 200, 400), ru: cut(r.ru, 200, 400), en: cut(r.en, 200, 400) } });
     }
     return res;
   }
@@ -137,7 +158,7 @@ Rules:
         const r = res.get(j); if (!r) return;
         if (r.skip) return wb.delete(d.ref);
         const keepCat = ['marvel', 'dc', 'football', 'f1'].includes(d.data().cat);
-        wb.update(d.ref, { tr: r.tr, title: r.tr.en.title, about: r.tr.en.about, raw: false, ...(keepCat ? {} : { cat: r.cat }) });
+        wb.update(d.ref, { tr: r.tr, title: r.tr.en.title, about: r.tr.en.about, raw: false, imp: r.imp, ...(keepCat ? {} : { cat: r.cat }) });
       });
       await wb.commit();
     }
@@ -164,12 +185,19 @@ Rules:
       const seenDoc = (await db.doc('newsMeta/seen').get()).data() || {};
       const seen = new Set(Array.isArray(seenDoc.ids) ? seenDoc.ids : []);
       const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
+      // One-time clean-up: stories saved before the importance filter existed are removed, and their ids are forgotten
+      // so the big ones among them are checked again and come back. (Stories an admin deleted stay deleted.)
+      if (seenDoc.imp !== 1) {
+        const olds = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => d.data().imp == null);
+        for (let i = 0; i < olds.length; i += 400) { const wb = db.batch(); olds.slice(i, i + 400).forEach(d => { wb.delete(d.ref); seen.delete(d.id); }); await wb.commit(); }
+        console.log(`news: removed ${olds.length} older small stories (importance filter)`);
+      }
       for (const f of FEEDS) {
         const st = { name: f.name, site: f.site, ok: false, added: 0, at: Date.now() };
         sources.push(st);
         try {
           if (!key) aiErr = 'AI key is not set (ANTHROPIC_API_KEY / OPENAI_API_KEY): stories are shown in English until it is added';
-          const fresh = (await getFeed(f)).filter(x => x.date >= cutoff && !seen.has(idOf(x.url)))
+          const fresh = (await getFeed(f)).filter(x => x.date >= cutoff && !seen.has(idOf(x.url)) && (key || BIG.test(x.title + ' ' + x.about)))
             .sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_PER_SOURCE);
           let failed = '';
           for (let i = 0; i < fresh.length; i += 4) {
@@ -185,7 +213,7 @@ Rules:
               if (r.skip) return;
               wb.set(db.collection('news').doc(id), {
                 cat: f.cat || r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.url,
-                sample: false, auto: true, raw: !!r.raw, tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
+                sample: false, auto: true, raw: !!r.raw, imp: r.imp || (r.raw ? 4 : 0), tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
               });
               st.added++;
             });
@@ -198,7 +226,7 @@ Rules:
       }
       await retranslate().catch(e => { aiErr = String(e.message || e).slice(0, 120); });
       // forget very old ids, drop old automatic stories
-      await db.doc('newsMeta/seen').set({ ids: [...seen].slice(-1500), at: Date.now() });
+      await db.doc('newsMeta/seen').set({ ids: [...seen].slice(-1500), at: Date.now(), imp: 1 });
       const old = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => String(d.data().date || '') < cutoff);
       for (let i = 0; i < old.length; i += 400) { const wb = db.batch(); old.slice(i, i + 400).forEach(d => wb.delete(d.ref)); await wb.commit(); }
     } catch (e) {

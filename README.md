@@ -114,3 +114,13 @@ Tip: mails from a free Gmail sender can land in Spam at first — tell people to
 3. The customer pays and sends a photo/screenshot of the receipt to the bot.
 4. Every owner/admin whose Telegram is connected (Profile -> Telegram) gets the receipt with **Confirm paid / Reject** buttons. The customer is told the result in the bot, and the order shows Awaiting payment / Receipt under review / Paid on the site.
 Set `PAY_CARD`, `PAY_CARD_HOLDER` (and optionally `PAY_NOTE`, `USD_TO_UZS`) in Render -> Environment. Without `PAY_CARD` the bot tells the customer that the team will send the details.
+
+## News: only big stories (v28)
+The AI now gives every story a size score from 1 to 5 and only 4-5 (huge / major, world-famous things) are published. Small, niche and
+routine stories are dropped. Change the bar with `NEWS_MIN_IMPORTANCE` (default 4; 3 lets more through). `NEWS_MAX_PER_SOURCE` (default 14) is how
+many of the newest stories per source are looked at. Without an AI key a keyword list of famous franchises, stars, awards and clubs is used instead.
+On the first run after this update the old small stories are removed automatically.
+
+## Faster sign-in (v28)
+The signed-in user is remembered on the device, so the site shows the account immediately (Firebase confirms it a moment later), and Firebase now starts as soon
+as the page is parsed instead of after everything has loaded.

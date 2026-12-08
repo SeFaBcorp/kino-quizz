@@ -6,7 +6,7 @@ window.KQ_SERVER="https://kino-quizz.onrender.com";
 (function(){
 var V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/firebase-';
 ['app','auth','firestore','storage'].forEach(function(n){document.write('<script src="'+B+n+'-compat.js"><\/script>')});
-window.addEventListener('load',function(){
+function kqBoot(){
  if(!window.firebase)return;
  firebase.initializeApp(KQ_CONFIG);
  var auth=firebase.auth(),db=firebase.firestore(),unsub=[],userUnsub=null,ordersUnsub=null,ordersMode=null,sessionSent=false,gen=0;
@@ -24,7 +24,8 @@ window.addEventListener('load',function(){
    function(err){clearTimeout(timer);var e=new Error('network');e.code=(err&&err.name==='AbortError')?'server/timeout':'auth/network-request-failed';throw e});
  }
  function pub(path,body,ms){return http(path,'POST',body,null,ms)}
- function call(path,method,body){return auth.currentUser.getIdToken().then(function(tk){return http(path,method,body,tk)})}
+ var authReady=new Promise(function(res){var off=auth.onAuthStateChanged(function(){off();res()})});
+ function call(path,method,body){return authReady.then(function(){if(!auth.currentUser){var e=new Error('not signed in');e.code='auth/no-user';throw e}return auth.currentUser.getIdToken()}).then(function(tk){return http(path,method,body,tk)})}
  function listen(kind,q){unsub.push(q.onSnapshot(function(s){app().onData(kind,s.docs.map(function(d){var o=d.data();o.id=d.id;return o}))},function(e){app().onError(e)}))}
  function stopAll(){unsub.forEach(function(u){u()});unsub=[];if(userUnsub){userUnsub();userUnsub=null}if(ordersUnsub){ordersUnsub();ordersUnsub=null}ordersMode=null;sessionSent=false}
  function startPublic(){COLS.forEach(function(k){listen(k,db.collection(k))});unsub.push(db.doc('settings/main').onSnapshot(function(s){app().onData('settings',s.data()||{})}))}
@@ -56,7 +57,7 @@ window.addEventListener('load',function(){
   },
   remove:function(k,id){return db.collection(k).doc(id).delete()},
   updateStock:function(id,stock){return db.doc('products/'+id).update({stock:stock})},
-  saveUser:function(o){return db.doc('users/'+auth.currentUser.uid).set(o,{merge:true})},
+  saveUser:function(o){return authReady.then(function(){return db.doc('users/'+auth.currentUser.uid).set(o,{merge:true})})},
   setSetting:function(o){return db.doc('settings/main').set(o,{merge:true})},
   upload:function(file,onp){var ref=firebase.storage().ref('uploads/'+auth.currentUser.uid+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_'));var task=ref.put(file);if(onp)task.on('state_changed',function(s){try{onp(s.totalBytes?s.bytesTransferred/s.totalBytes:0)}catch(e){}});return task.then(function(){return ref.getDownloadURL()})},
   createLinkCode:function(){
@@ -197,5 +198,7 @@ window.addEventListener('load',function(){
   unsub.push(db.doc('tgLinks/'+uid).onSnapshot(function(s){app().onTgLink(s.exists?s.data():null)}));
   syncRole(user,g,4);
  });
-});
+}
+/* start as soon as the page is parsed (not after every image/font has loaded) so a signed-in user is recognised right away */
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',kqBoot);else kqBoot();
 })();

@@ -1209,6 +1209,7 @@ html.kq-away[data-play="1"] #main{filter:blur(24px) brightness(.6);transition:fi
 html[data-play="1"] #kqWm{display:block}
 @media print{html[data-play="1"] body{display:none!important}}
 </style>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <script>var KQ_BUILD='27'</script><script src="firebase-config.js?v=27"></script>
 <script>
 (function(){
@@ -1431,7 +1432,7 @@ var PRESETS={avengers:{name:'Heroes Assemble',hero:['#10131f','#7a1520','#c9a227
 /* ---------- state ---------- */
 var S={
  lang:ld('lang','uz'), view:'dashboard', q:'', play:null, filter:'all',
- session:FB_ON?null:ld('session',null),
+ session:ld('session',null),   /* remembered on this device so a signed-in user is shown instantly; Firebase confirms (or clears) it a moment later */
  news:ld('news',SEED_NEWS), cols:ld('cols',[]), qs:ld('qs',[]),
  purchased:ld('purchased',{}), scores:ld('scores',{}), ranks:ld('ranks',[]), bot:ld('bot',''),
  friends:ld('friends',[]), lobbyPlayers:ld('lobbyPlayers',[]), products:ld('products',[]), cart:ld('cart',[]), orders:ld('orders',[]),
