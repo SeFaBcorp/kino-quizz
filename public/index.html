@@ -84,7 +84,10 @@
 .kq-ap-btn{flex:none;width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center}
 .kq-ap-mid{flex:1;min-width:0;display:grid;gap:8px}.kq-ap-seek{width:100%;accent-color:#fff}.kq-ap-time{font-size:.8rem;opacity:.8;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.kq-audio.playing .kq-eq i,.kq-eq.big i{animation:none}}
-</style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{},m=t.mode,dk=m==='dark'||(m!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);d.setAttribute('data-mode',dk?'dark':'light');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'avengers');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-mode','light');d.setAttribute('data-preset','avengers')}})()</script></head><body>
+/* formal default theme: no aurora glow, calm flat background */
+:root[data-preset="classic"] .aurora{display:none}
+:root[data-mode="dark"][data-preset="classic"]{--bg:#0F1115;--bg2:#151922;--surface:#171B23;--raise:#1E232D;--ink:#ECEFF4;--muted:#9AA3B4;--line:#272D38;--accent:#5B8DEF;--on-accent:#07101F;--alt:#5B8DEF;--hero1:#0F1115;--hero2:#171B23;--hero3:#1E2A44}
+</style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{};d.setAttribute('data-theme','dark');d.setAttribute('data-mode','dark');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'classic');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-theme','dark');d.setAttribute('data-mode','dark');d.setAttribute('data-preset','classic')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
 :root{
@@ -1432,7 +1435,7 @@ var SEED_COLS=[]; // No preloaded questions or collections; admins create all qu
 var ADMIN={u:'admin'};
 var SWATCH=['#7657F6','#F0646A','#12A99A','#2878E8','#E39A2F','#D94F9D','#253B70'];
 var DEFAULT_ACCENT='#7657F6';
-var PRESETS={avengers:{name:'Heroes Assemble',hero:['#10131f','#7a1520','#c9a227'],light:{bg:'#F5F3EE',surface:'#FFFFFF',ink:'#1A1A22',accent:'#A6171F'},dark:{bg:'#0a0c14',surface:'#12141f',ink:'#F6F3E8',accent:'#F0C43C'}},webslinger:{name:'Web Slinger · Spider',hero:['#0b1030','#1c2a7a','#d0121f'],light:{bg:'#F2F4FC',surface:'#FFFFFF',ink:'#0E1430',accent:'#C8101E'},dark:{bg:'#070A18',surface:'#0E1228',ink:'#F1F4FF',accent:'#FF3D4D'}},doomsday:{name:'Doomsday · Doom',hero:['#04100a','#0e3b24','#2f8f55'],light:{bg:'#EDF5F0',surface:'#FFFFFF',ink:'#0A1A12',accent:'#1F7A45'},dark:{bg:'#050a07',surface:'#0b1510',ink:'#E8F6EE',accent:'#4ADE80'}},blackpanther:{name:'Black Panther · Wakanda',hero:['#050308','#2a1450','#7c3aed'],light:{bg:'#F1EEF7',surface:'#FFFFFF',ink:'#120B22',accent:'#5B2A9E'},dark:{bg:'#05030a',surface:'#0c0816',ink:'#F1ECFF',accent:'#B388FF'}},starlord:{name:'Guardians of the Galaxy',hero:['#14082e','#5b1f7a','#e8553a'],light:{bg:'#FBF1EE',surface:'#FFFFFF',ink:'#240F2E',accent:'#C8321F'},dark:{bg:'#0b0618',surface:'#130a26',ink:'#FFF0EA',accent:'#FF6B4A'}},deadpool:{name:'Deadpool · Merc',hero:['#0a0203','#5c0a12','#d0121f'],light:{bg:'#F8EEEE',surface:'#FFFFFF',ink:'#1A0709',accent:'#C4101F'},dark:{bg:'#0a0304',surface:'#13080a',ink:'#FFEDEE',accent:'#FF2A3A'}},ragnarok:{name:'Thor: Ragnarok',hero:['#060a1c','#17307a','#ff7a1a'],light:{bg:'#EEF3FC',surface:'#FFFFFF',ink:'#0B1230',accent:'#0A6FC2'},dark:{bg:'#050818',surface:'#0a1030',ink:'#EEF4FF',accent:'#4FC3FF'}}};
+var PRESETS={classic:{name:'Classic · Formal',hero:['#0F1115','#171B23','#1E2A44'],light:{bg:'#0F1115',surface:'#171B23',ink:'#ECEFF4',accent:'#5B8DEF'},dark:{bg:'#0F1115',surface:'#171B23',ink:'#ECEFF4',accent:'#5B8DEF'}},avengers:{name:'Heroes Assemble',hero:['#10131f','#7a1520','#c9a227'],light:{bg:'#F5F3EE',surface:'#FFFFFF',ink:'#1A1A22',accent:'#A6171F'},dark:{bg:'#0a0c14',surface:'#12141f',ink:'#F6F3E8',accent:'#F0C43C'}},webslinger:{name:'Web Slinger · Spider',hero:['#0b1030','#1c2a7a','#d0121f'],light:{bg:'#F2F4FC',surface:'#FFFFFF',ink:'#0E1430',accent:'#C8101E'},dark:{bg:'#070A18',surface:'#0E1228',ink:'#F1F4FF',accent:'#FF3D4D'}},doomsday:{name:'Doomsday · Doom',hero:['#04100a','#0e3b24','#2f8f55'],light:{bg:'#EDF5F0',surface:'#FFFFFF',ink:'#0A1A12',accent:'#1F7A45'},dark:{bg:'#050a07',surface:'#0b1510',ink:'#E8F6EE',accent:'#4ADE80'}},blackpanther:{name:'Black Panther · Wakanda',hero:['#050308','#2a1450','#7c3aed'],light:{bg:'#F1EEF7',surface:'#FFFFFF',ink:'#120B22',accent:'#5B2A9E'},dark:{bg:'#05030a',surface:'#0c0816',ink:'#F1ECFF',accent:'#B388FF'}},starlord:{name:'Guardians of the Galaxy',hero:['#14082e','#5b1f7a','#e8553a'],light:{bg:'#FBF1EE',surface:'#FFFFFF',ink:'#240F2E',accent:'#C8321F'},dark:{bg:'#0b0618',surface:'#130a26',ink:'#FFF0EA',accent:'#FF6B4A'}},deadpool:{name:'Deadpool · Merc',hero:['#0a0203','#5c0a12','#d0121f'],light:{bg:'#F8EEEE',surface:'#FFFFFF',ink:'#1A0709',accent:'#C4101F'},dark:{bg:'#0a0304',surface:'#13080a',ink:'#FFEDEE',accent:'#FF2A3A'}},ragnarok:{name:'Thor: Ragnarok',hero:['#060a1c','#17307a','#ff7a1a'],light:{bg:'#EEF3FC',surface:'#FFFFFF',ink:'#0B1230',accent:'#0A6FC2'},dark:{bg:'#050818',surface:'#0a1030',ink:'#EEF4FF',accent:'#4FC3FF'}}};
 
 /* ---------- state ---------- */
 var S={
@@ -1441,7 +1444,7 @@ var S={
  news:ld('news',SEED_NEWS), cols:ld('cols',[]), qs:ld('qs',[]),
  purchased:ld('purchased',{}), scores:ld('scores',{}), ranks:ld('ranks',[]), bot:ld('bot',''),
  friends:ld('friends',[]), lobbyPlayers:ld('lobbyPlayers',[]), products:ld('products',[]), cart:ld('cart',[]), orders:ld('orders',[]),
- theme:ld('theme',{mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false}),
+ theme:ld('theme',{mode:'dark',preset:'classic',accent:DEFAULT_ACCENT,custom:false}),
  profiles:ld('profiles',{}), tg:null, tgCode:null, forcePw:false,
  auth:{mode:'signin'}
 };
@@ -1450,10 +1453,10 @@ if(['uz','en','ru'].indexOf(S.lang)<0)S.lang='uz';
 ['news','cols','qs','ranks','friends','lobbyPlayers','products','cart','orders'].forEach(function(k){if(!Array.isArray(S[k]))S[k]=[]});
 ['purchased','scores'].forEach(function(k){if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k]))S[k]={}});
 if(!S.profiles||typeof S.profiles!=='object'||Array.isArray(S.profiles))S.profiles={};
-if(!S.theme||typeof S.theme!=='object')S.theme={mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false};
-if(['system','light','dark'].indexOf(S.theme.mode)<0)S.theme.mode='system';
+if(!S.theme||typeof S.theme!=='object')S.theme={mode:'dark',preset:'classic',accent:DEFAULT_ACCENT,custom:false};
+S.theme.mode='dark';   /* KinoQuiz themes are dark-only */
 if(!/^#[0-9a-f]{6}$/i.test(S.theme.accent||''))S.theme.accent=DEFAULT_ACCENT;
-if(!PRESETS[S.theme.preset])S.theme.preset='avengers';
+if(!PRESETS[S.theme.preset])S.theme.preset='classic';
 S.theme.custom=S.theme.custom===true;
 if(!S.lobbyPlayers.length){S.lobbyPlayers=[S.session?S.session.name:(ld('playerName','Player 1')||'Player 1')];sv('lobbyPlayers',S.lobbyPlayers)}
 // One-time v3 migration: remove old multiple-choice collections and rankings. Admin creates fresh content in the new free-answer format.
@@ -1570,7 +1573,7 @@ function rankingView(){
 
 /* ---------- theme ---------- */
 function onColor(hex){var n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;var f=function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};var Lm=.2126*f(r)+.7152*f(g)+.0722*f(b);return (1.05/(Lm+.05))>=((Lm+.05)/.0603)?'#FFFFFF':'#14110A'}
-function resolveMode(){var m=S.theme.mode;if(m==='light'||m==='dark')return m;try{return window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){return 'light'}}
+function resolveMode(){return 'dark'}   /* dark only */
 
 /* ===== v18 theme scenes ===== */
 var SCENES={
@@ -1811,9 +1814,9 @@ function renderScene(){
  el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+scExtra(pk)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
 }
 function applyTheme(){
- var r=document.documentElement,th=S.theme,mode=resolveMode(),pk=PRESETS[th.preset]?th.preset:'avengers';
+ var r=document.documentElement,th=S.theme,mode=resolveMode(),pk=PRESETS[th.preset]?th.preset:'classic';
  r.setAttribute('data-mode',mode);r.setAttribute('data-preset',pk);
- if(th.mode==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',th.mode);
+ r.setAttribute('data-theme','dark');
  if(th.custom&&/^#[0-9a-f]{6}$/i.test(th.accent||'')){r.style.setProperty('--accent',th.accent);r.style.setProperty('--on-accent',onColor(th.accent))}
  else{r.style.removeProperty('--accent');r.style.removeProperty('--on-accent')}
  var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',PRESETS[pk][mode].bg);
@@ -1854,7 +1857,7 @@ function renderRail(){
  var navViews=['profile'].concat(VIEWS_LIST.filter(function(v){if(v==='profile')return false;if(v==='create')return isAdmin();return true}));
  $('#rail').innerHTML='<div class="rail-top"><span>KinoQuiz</span><button class="rail-close" data-a="menuclose" aria-label="'+esc(L('Menyuni yopish','Закрыть меню','Close menu'))+'">'+icon('close',20)+'</button></div>'+railProfile()+
  navViews.map(function(v){var isP=v==='profile';return '<button class="nav'+(isP?' nav-profile':'')+'" data-a="go" data-v="'+v+'" title="'+esc(t('nav_'+v))+'"'+(S.view===v&&!S.q?' aria-current="page"':'')+'>'+(isP?avatarHtml(26):icon(v))+'<span class="t" data-short="'+esc(navShort(v))+'">'+esc(t('nav_'+v))+'</span></button>'}).join('')+
- '<div class="rail-foot"><button class="btn sm quickmode" data-a="quickmode">'+icon('theme',16)+(resolveMode()==='dark'?esc(L('Yorug‘ rejim','Светлая тема','Light mode')):esc(L('Qorong‘i rejim','Тёмная тема','Dark mode')))+'</button><div class="rail-brand"><span class="brand-mark">'+icon('quiz',14)+'</span>KinoQuiz</div><span>'+esc(t('tagline'))+'</span></div>';
+ '<div class="rail-foot"><div class="rail-brand"><span class="brand-mark">'+icon('quiz',14)+'</span>KinoQuiz</div><span>'+esc(t('tagline'))+'</span></div>';
 }
 function renderTop(){
  var langs=['uz','en','ru'].map(function(l){return '<button data-a="lang" data-v="'+l+'" aria-pressed="'+(S.lang===l)+'">'+l.toUpperCase()+'</button>'}).join('');
@@ -1868,7 +1871,7 @@ function renderTop(){
 function render(){applyTheme();renderRail();renderTop();renderMain()}
 function renderMain(){
  var v=S.q.trim()?'search':S.view;document.documentElement.setAttribute('data-view',v);document.documentElement.setAttribute('data-play',S.play?'1':'0');kqWm();if(v==='create'&&!isAdmin())v='lobby';
- try{var fxKey=v+(S.play?':'+S.play.cid+':'+S.play.i+':'+(S.play.done?'d':''):'');$('#main').innerHTML='<div class="wrap'+(fxKey!==fxLastKey?' enter':'')+'">'+(VIEWS[v]||VIEWS.dashboard)()+'</div>';fxLastKey=fxKey}
+ try{var fxKey=v+(S.play?':'+S.play.cid+':'+S.play.i+':'+(S.play.done?'d':''):'');$('#main').innerHTML='<div class="wrap'+(fxKey!==fxLastKey?' enter':'')+'">'+((v==='lobby'||v==='friends')&&!S.session?guestGate(v):(VIEWS[v]||VIEWS.dashboard)())+'</div>';fxLastKey=fxKey}
  catch(err){console.error('KinoQuiz render error:',err);$('#main').innerHTML='<div class="wrap"><section class="card pad stack"><h1>KinoQuiz had a hiccup</h1><p class="muted">The page could not be displayed. Your saved quizzes have not been deleted.</p><button class="btn primary" data-a="go" data-v="dashboard">Reload dashboard</button></section></div>'}
  fxTilt=null;
 }
@@ -2023,6 +2026,7 @@ var VIEWS={
 /* ---------- quiz player ---------- */
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var x=a[i];a[i]=a[j];a[j]=x}return a}
 async function startPlay(id,players){
+ if(needAccount())return;
  var c=colById(id);if(!c)return;
  var raw=[];CATS.forEach(function(cat,catIndex){var part=c.items.map(function(it,ix){return Object.assign({__ix:ix},it)}).filter(function(it){return it.cat===catIndex});if(S.shuffleQ)part=shuffle(part);part.forEach(function(it){raw.push(it)})});
  if(!raw.length){toast('This collection has no questions yet.');return}
@@ -2149,6 +2153,8 @@ function playView(){
 }
 
 /* ---------- login modal ---------- */
+function needAccount(){if(S.session)return false;toast(L('Avval hisob yarating yoki tizimga kiring.','Сначала создайте аккаунт или войдите.','Please create an account or sign in first.'),4500);openLogin();return true}
+function guestGate(v){var fr=v==='friends';return '<div class="stack"><section class="card pad stack prof-guest"><div class="prof-guest-orb" style="font-size:3rem">🔒</div><h2>'+esc(fr?L('Do‘stlar uchun hisob kerak','Для друзей нужен аккаунт','You need an account for friends'):L('Do‘stlar bilan o‘ynash uchun hisob kerak','Чтобы играть с друзьями, нужен аккаунт','You need an account to play with friends'))+'</h2><p class="muted">'+esc(L('Viktorinalarni o‘ynash, do‘st qo‘shish va xonalarda o‘ynash uchun bepul hisob yarating yoki kiring.','Чтобы проходить викторины, добавлять друзей и играть в комнатах, создайте бесплатный аккаунт или войдите.','Create a free account or sign in to play quizzes, add friends and play in rooms.'))+'</p><div class="row" style="justify-content:center"><button class="btn primary" data-a="openlogin">'+esc(t('signin'))+' / '+esc(t('signup'))+'</button></div></section></div>'}
 function openLogin(){S.auth={mode:S.auth.mode||'signin'};renderModal()}
 function closeModal(force){if(S.forcePw&&force!==true)return;$('#modal').hidden=true;$('#modal').innerHTML=''}
 function authField(id,type,ac,label,ph,icon,hint,extra){
@@ -2305,7 +2311,6 @@ function profRecoveryCodes(){
 function profAppearance(){
  var th=S.theme,langs=['uz','en','ru'].map(function(l){return '<button data-a="lang" data-v="'+l+'" aria-pressed="'+(S.lang===l)+'">'+l.toUpperCase()+'</button>'}).join('');
  return '<section class="card pad stack"><div><span class="eyebrow">'+esc(L('KO‘RINISH','ВНЕШНИЙ ВИД','APPEARANCE'))+'</span><h2>'+esc(t('theme_title'))+'</h2><p class="muted">'+esc(t('theme_sub'))+'</p></div>'+
-  '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(t('mode'))+'</span><div class="seg" style="align-self:flex-start">'+['system','light','dark'].map(function(m){return '<button data-a="mode" data-v="'+m+'" aria-pressed="'+(th.mode===m)+'">'+esc(t('m_'+m))+'</button>'}).join('')+'</div></div>'+
   '<div class="stack" style="gap:8px"><span class="lbl-up">'+esc(L('RANG PALITRASI','ЦВЕТОВАЯ ПАЛИТРА','COLOR PALETTE'))+'</span><div class="presets">'+Object.keys(PRESETS).map(function(k){var pp=PRESETS[k],cc=pp[resolveMode()],on=th.preset===k;return '<button class="preset" data-a="preset" data-v="'+k+'" aria-pressed="'+on+'" style="--pb:'+cc.bg+';--pa:'+cc.accent+'"><span class="pimg"><img src="themes/preview-'+k+'.jpg" alt="" loading="lazy" decoding="async">'+(on?'<em class="pon">✓ '+esc(L('Tanlangan','Выбрано','Selected'))+'</em>':'')+'</span><span class="pname">'+esc(pp.name)+'</span></button>'}).join('')+'</div></div>'+
   '<label class="fx-toggle"><input type="checkbox" data-a="fx"'+(th.fx!==false?' checked':'')+'> ✨ '+esc(L('Mavzu sahnasi va animatsiya','Сцена и анимация темы','Theme scene & animation'))+'</label>'+
   '<div class="stack" style="gap:6px"><label class="fx-toggle"><input type="checkbox" id="kqMusicChk"'+(KQM.on?' checked':'')+'> 🎵 '+esc(L('Mavzu musiqasi','Музыка темы','Theme music'))+'</label><input type="range" id="kqVol" min="0" max="100" value="'+Math.round(KQM.vol*100)+'" aria-label="Volume"></div>'+
@@ -2501,7 +2506,7 @@ document.addEventListener('click',function(e){
   case 'reject':S.qs.forEach(function(x){if(x.id===id)x.status='rejected'});sv('qs',S.qs);renderMain();break;
   case 'mode':S.theme.mode=v;sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
   case 'accent':S.theme.accent=v;S.theme.custom=true;sv('theme',S.theme);applyTheme();renderMain();break;
-  case 'resettheme':S.theme={mode:'system',preset:'avengers',accent:DEFAULT_ACCENT,custom:false};sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
+  case 'resettheme':S.theme={mode:'dark',preset:'classic',accent:DEFAULT_ACCENT,custom:false};sv('theme',S.theme);applyTheme();renderRail();renderMain();break;
  }
 });
 document.addEventListener('input',function(e){
@@ -2815,6 +2820,7 @@ function kqSavePlay(){
 function kqClearPlay(){try{localStorage.removeItem('kq_playResume')}catch(e){}}
 function kqResumeData(){try{var r=JSON.parse(localStorage.getItem('kq_playResume')||'null');if(r&&r.u===me()&&Date.now()-r.at<7*864e5&&colById(r.p.cid))return r}catch(e){}return null}
 async function kqResume(){
+ if(needAccount())return;
  var r=kqResumeData();if(!r){kqClearPlay();renderMain();return}
  var c=colById(r.p.cid),items=[];
  try{
@@ -2867,7 +2873,7 @@ function kqSync(){
   if(S.view==='lobby'&&hd)hd.insertAdjacentHTML('afterend',kqShuffleHtml());
   if(S.view==='dashboard'){var fl=m.querySelector('.dashboard-flow'),rd=kqResumeHtml();if(rd&&fl)fl.insertAdjacentHTML('afterbegin',rd)}
  }
- if(S.view==='lobby')kqLobbyFriends();
+ if(S.view==='lobby'&&S.session)kqLobbyFriends();
  kqPingStart();
 }
 var _rm=renderMain;renderMain=function(){_rm();try{kqSync()}catch(e){console.warn('kq16',e)}};
@@ -3038,7 +3044,7 @@ document.addEventListener('submit',function(e){
  f.dataset.busy='1';var u=FRS.sel.u;
  kq().chatSend(u,v).then(function(){FRS.draft='';var i=document.getElementById('fr-text');if(i){i.value='';i.focus()}},function(er){toast(er&&er.code==='not-friends'?L('Faqat do‘stlarga yozish mumkin.','Писать можно только друзьям.','You can only message approved friends.'):er&&er.code==='rate'?L('Sekinroq yozing.','Не так быстро.','Slow down a little.'):L('Yuborilmadi. Qayta urinib ko‘ring.','Не отправлено. Повторите.','Not sent. Please try again.'))}).then(function(){delete f.dataset.busy})
 },true);
-var _rm3=renderMain;renderMain=function(){_rm3();try{if(S.view==='friends')frPage();else if(FRS.unsub){FRS.unsub();FRS.unsub=null;FRS.sel=null}}catch(e){console.warn('friends page',e)}};
+var _rm3=renderMain;renderMain=function(){_rm3();try{if(S.view==='friends'&&S.session)frPage();else if(FRS.unsub){FRS.unsub();FRS.unsub=null;FRS.sel=null}}catch(e){console.warn('friends page',e)}};
 /* ===== v19d: LIVE quiz lobby (1-8 players on their own phones) ===== */
 var QRS={code:null,room:null,unsub:null,hb:null,tick:null,sig:'',seen:{},busy:false,draft:'',fired:{}},QR_LIMIT=30000;
 function qrApi(){return window.KQ&&window.KQ.qr}
