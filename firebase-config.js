@@ -63,6 +63,7 @@ window.addEventListener('load',function(){
   remove:function(k,id){return db.collection(k).doc(id).delete()},
   updateStock:function(id,stock){return db.doc('products/'+id).update({stock:stock})},
   saveUser:function(o){return db.doc('users/'+auth.currentUser.uid).set(o,{merge:true})},
+  resetRankings:function(){return call('/api/admin/reset-rankings','POST',{})},
   setSetting:function(o){return db.doc('settings/main').set(o,{merge:true})},
   upload:function(file,onp){var ref=firebase.storage().ref('uploads/'+auth.currentUser.uid+'/'+Date.now()+'_'+file.name.replace(/[^\w.-]/g,'_'));var task=ref.put(file);if(onp)task.on('state_changed',function(s){try{onp(s.totalBytes?s.bytesTransferred/s.totalBytes:0)}catch(e){}});return task.then(function(){return ref.getDownloadURL()})},
   createLinkCode:function(){

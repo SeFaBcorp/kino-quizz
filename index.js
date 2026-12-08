@@ -646,6 +646,28 @@ app.post('/api/admins', needUser, needOwner, wrap(async (req, res) => {
   res.json({ ok: true, sent, created, tempPassword: sent === 'none' && created ? pw : undefined });
 }));
 
+/* Owner only: wipes the leaderboard (ranks) and every player's saved best scores, then tells all open browsers to clear their cached copy. */
+app.post('/api/admin/reset-rankings', needUser, needOwner, wrap(async (req, res) => {
+  let ranks = 0, users = 0;
+  for (;;) {                                                   // leaderboard entries, 400 at a time
+    const snap = await db.collection('ranks').limit(400).get();
+    if (snap.empty) break;
+    const b = db.batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit(); ranks += snap.size;
+  }
+  let last = null;
+  for (;;) {                                                   // players' best scores
+    let q = db.collection('users').orderBy(admin.firestore.FieldPath.documentId()).limit(400);
+    if (last) q = q.startAfter(last);
+    const snap = await q.get();
+    if (snap.empty) break;
+    const b = db.batch(); snap.docs.forEach(d => { if (d.data().scores !== undefined) { b.update(d.ref, { scores: FV.delete() }); users++; } }); await b.commit();
+    last = snap.docs[snap.docs.length - 1];
+    if (snap.size < 400) break;
+  }
+  await db.doc('settings/main').set({ rankEpoch: Date.now() }, { merge: true });   // browsers see this and clear their own cached rankings
+  res.json({ ok: true, ranks, users });
+}));
+
 app.get('/api/admins', needUser, needOwner, wrap(async (_, res) => {
   const snap = await db.collection('users').where('role', 'in', ['admin', 'owner']).get();
   res.json({ admins: snap.docs.map(d => ({ uid: d.id, email: d.data().email, username: d.data().username, role: d.data().role })) });
