@@ -1,5 +1,5 @@
 /* KinoQuiz Firebase layer. The web apiKey below is public by design; security comes from firestore.rules + server. */
-window.KQ_CFG_BUILD='19g';
+window.KQ_CFG_BUILD='28';
 window.KQ_CONFIG={apiKey:"AIzaSyDLXZCEc69FZf4k0S1G-eARPdFTM6v-IZA",authDomain:"kino-quizz.firebaseapp.com",projectId:"kino-quizz",storageBucket:"kino-quizz.firebasestorage.app",messagingSenderId:"630969836830",appId:"1:630969836830:web:fa000b1503744b486c550f"};
 /* URL of your bot/email server (after deploying on Render), no trailing slash */
 window.KQ_SERVER="https://kino-quizz.onrender.com";
@@ -43,8 +43,14 @@ function kqBoot(){
    return pub('/api/resolve-login',{identifier:id,password:pw}).then(function(r){clearTimeout(slow);return auth.signInWithEmailAndPassword(r.email,pw)},function(e){clearTimeout(slow);throw e})
   },
   signOut:function(){return auth.signOut()},
-  /* "Forgot password" by e-mail: the server e-mails a temporary password. */
-  forgot:function(identifier,lang){return pub('/api/forgot',{identifier:identifier,lang:lang||'en'})},
+  /* Generate one-time recovery codes only after the user re-authenticates with their current password. */
+  generateRecoveryCodes:function(currentPassword){
+   var u=auth.currentUser;if(!u||!u.email)return Promise.reject(new Error('Sign in again to continue.'));
+   var cred=firebase.auth.EmailAuthProvider.credential(u.email,currentPassword);
+   return u.reauthenticateWithCredential(cred).then(function(){return u.getIdToken(true)}).then(function(){return call('/api/recovery/codes','POST',{})});
+  },
+  redeemRecoveryCode:function(identifier,code,password){return pub('/api/recovery/redeem',{identifier:identifier,code:code,password:password},70000)},
+  requestRecoveryHelp:function(identifier){return pub('/api/recovery/request',{identifier:identifier},70000)},
   status:function(){return fetch(KQ_SERVER+'/api/status').then(function(r){return r.json()}).catch(function(){return null})},
   changePassword:function(oldPw,newPw){
    var u=auth.currentUser,cred=firebase.auth.EmailAuthProvider.credential(u.email,oldPw);

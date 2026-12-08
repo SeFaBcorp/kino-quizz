@@ -1,34 +1,22 @@
-## Recovery attempts are recorded (v32)
-Every "forgot password" attempt (bot and site) is now written to the Render log and shown by `/diag`, with the e-mail masked (`a***@gmail.com`): **account found / NOT FOUND**, and whether the e-mail was **handed to the e-mail service**, **FAILED** (with the reason) or **instant** (linked Telegram), plus how long it took. This tells you at once which case you are in:
-- `NOT FOUND` -> the address typed in the bot is not an account on the site (use the exact e-mail you signed up with);
-- `handed to the e-mail service` but nothing in the inbox -> look in **Spam**, and in the sender Gmail's **Sent** folder (Sent has it = the relay works and it is a delivery/Spam matter; Sent is empty = open script.google.com -> your project -> *Executions* to see the error);
-- `FAILED` -> the line says why (wrong secret, deployment not "Anyone", no permission, timeout).
+## Telegram-only password recovery (v33)
+Password recovery no longer sends a reset code or temporary password by e-mail. The official bot is **@KinoQuizofficial_bot**.
 
-## Speed + self-diagnosis (v31)
-- **The bot answers at once.** In "forgot password" the bot replies immediately and sends the e-mail in the background; if the e-mail fails, a second message says so (and the team is told why). Before, the person waited in silence for the whole e-mail send.
-- **E-mail can no longer hang the bot.** Every e-mail provider call stops after 20 s (`MAIL_TIMEOUT_MS` to change).
-- **Linked chats are instant.** If this Telegram chat was connected to the account (Profile -> Telegram), the bot gives the temporary password right away, with no e-mail at all.
-- **Fewer database reads per message** (recovery state is remembered in memory when there is none; the product list for the AI is cached for 60 s).
-- **`/diag`** (only for owners/admins whose Telegram is connected) shows: server uptime, Firestore speed, whether Telegram's webhook is set and points to THIS server, how many messages wait, Telegram's last delivery error, e-mail status and last e-mail error. **`/diag mail`** also sends a test e-mail to the first owner address and tells how long it took.
-- Render log line `slow bot update: N ms` appears when a bot message takes longer than 1.5 s.
-- **If the bot does not answer at all**, open `https://api.telegram.org/bot<YOUR_TOKEN>/getWebhookInfo` in a browser (never share this link: it contains the token). `url` empty = webhook not registered; `last_error_message` says why Telegram cannot reach the server; a big `pending_update_count` = the server is down or asleep.
+- **Telegram already linked:** open the bot, send `/forgot`, then enter the KinoQuiz username or account e-mail. The bot sends a temporary password only if the message comes from the Telegram chat already linked to that exact account. The user must change it after signing in.
+- **Telegram not linked, but recovery codes were saved:** on the Forgot Password screen, enter the account login, one unused recovery code and a new password (minimum 10 characters). A code is consumed once, the password is changed by the server, and existing refresh-token sessions are revoked.
+- **No Telegram link and no recovery code:** submit an administrator-review request from Forgot Password. This does not change the password. The team must verify ownership independently using trusted records. A linked admin receives a ticket in Telegram and can use `/recoveryapprove TICKET` only after verification, or `/recoveryreject TICKET`. Approval gives the admin a temporary password to deliver through an independently verified channel. Never approve based only on a username or the request itself.
 
-## Bot language + forgot-password fixes (v30)
-**Language.** The first time someone opens the bot (any entry: /start, /forgot, a "Pay in Telegram" link, the site's Connect button) it shows three buttons: **O‘zbekcha / Русский / English**. The choice is saved (Firestore `tgPrefs/{chat}`) and used for every bot message, the AI answers, the order/payment messages and the e-mails the bot sends. What the person asked for continues right after they choose. `/lang` changes it later. The old behaviour (guessing from the phone's language) is only a fallback for receipt photos sent before a language was chosen. The command menu (the `/` button) is registered in the three languages too.
+### Create recovery codes before you need them
+Sign in to KinoQuiz → Profile → **One-time recovery codes**. Re-enter the current password. The server creates 10 random codes and stores only their hashes in Firestore. Save the codes somewhere secure; they are displayed once. Generating a new set invalidates every code from the previous set. Do not screenshot or share them.
 
-**Why the e-mail never arrived while the bot said it was sent.** When sending failed, the bot still answered "I sent a 6-digit code" and only warned admins who had linked Telegram. Now:
-- if the e-mail fails the person is told (`could not send the e-mail right now`), their tries are not used up, and the team chat (`SUPPORT_GROUP_ID`, or linked admins) gets a message with the real reason (for example `gmail-relay 200 bad secret`);
-- if the person's Telegram chat is already linked to that account, the bot gives the temporary password directly when e-mail is down;
-- every failed Telegram send is now written to the Render log instead of disappearing;
-- the code can be typed as `123 456` or `123-456`;
-- the "I sent a code" message also says to check Spam;
-- the e-mails themselves (verification code, temporary password) are in Uzbek / Russian / English; the site passes the language the visitor is using.
+### Existing accounts and deployment
+Existing Telegram links are preserved. Existing accounts that have never generated recovery codes will need either their already-linked Telegram or administrator-assisted recovery. Before deploying, make sure each owner can still sign in. If the server needs to claim an owner account, set a strong `OWNER_INITIAL_PASSWORD` in Render temporarily, sign in with it, change it, link the owner's Telegram, and generate recovery codes. Remove the temporary environment variable after setup.
 
-**Recovery no longer breaks on restart.** The "e-mail -> code" step used to live in server memory, so a Render restart or sleep in between made the code useless. It is now stored in Firestore (`tgRecovery/{chat}`, 10 minutes, 5 tries).
+The server requires the existing `TELEGRAM_BOT_TOKEN` to belong to **@KinoQuizofficial_bot**. The bot must be started by the user before it can send them messages. Keep `SUPPORT_GROUP_ID` configured or make sure at least one owner/admin has linked Telegram so account-review alerts reach the team.
 
-**`/link CODE` now works.** The site tells people to send `/link CODE` when Telegram does not open, but the bot only understood the `/start link_CODE` deep link.
+Security controls: one-time recovery codes are high-entropy random values; only hashes are stored; code redemption is rate-limited by IP and account; password reset requires a valid code; Telegram recovery requires a pre-existing verified chat link; administrator review never automatically resets a password.
 
-**If the e-mail still does not arrive**, look at Render -> Logs: `e-mail: gmail-relay` must appear at start-up, and a line `mail failed: ...` gives the exact reason. For the Gmail relay: Apps Script -> Deploy -> *Manage deployments* -> edit -> **New version**, *Who has access: Anyone*, and `SECRET` in the script must equal `MAIL_WEBHOOK_SECRET` on Render.
+## Bot diagnostics
+`/diag` (only for owners/admins whose Telegram is connected) shows server uptime, Firestore speed, webhook state, pending Telegram updates, and recent recovery attempts. Render logs record recovery outcomes with identifiers masked. Never share a bot token, Firebase service-account JSON, or recovery codes.
 
 ## SEO (v28)
 `seo.js` gives every language its own address and proper tags: `/uz/ /ru/ /en/` (the app, with title, description, canonical, hreflang, Open Graph, JSON-LD), content pages `/{lang}/kino-viktorina`, `marvel-quiz`, `dostlar-bilan-oynash`, `kino-yangiliklari` (+ one page per news story), `/sitemap.xml`, `/robots.txt`. `/` shows the Uzbek version.
@@ -109,17 +97,15 @@ into **Uzbek, Russian and English**, picks the category, and saves it in Firesto
 - **Roles are decided by the server** after every sign-in. `OWNER_EMAILS` = owners (full power, can add admins, cannot be removed).
   Owners are created by the server, so nobody can sign up with an owner's e-mail and steal the role.
   An account that was self-registered with an owner e-mail **before** is claimed on the next start: its old password stops working
-  and the owner sets a new one (Forgot password, or `OWNER_INITIAL_PASSWORD`). This is what fixes "I log in with my gmail and see Guest".
-- **Forgot password, two ways**
-  1. *By e-mail* — the site asks for e-mail or username; the server e-mails a **temporary password** (valid 24 h). At sign-in the site forces a new password.
-  2. *By Telegram bot* — send `/forgot` to the bot → it asks for your **e-mail** → it e-mails a **6-digit code** to that address → you type the code in the bot → the bot sends the **temporary password**. (Code: 10 min, 5 tries.)
+  and the owner signs in with `OWNER_INITIAL_PASSWORD` (configured temporarily before the claim). This is what fixes "I log in with my gmail and see Guest".
+- **Forgot password:** Telegram-linked users recover through **@KinoQuizofficial_bot**. Users who previously generated recovery codes can reset with a one-time code on the website. Users without either method request a human administrator review; no email is used for password recovery.
 - New sign-in / recovery screens. The built-in `admin / admin123` login was removed.
 - The bot also understands `/unlink`, `/help`, `/cancel` and answers in Uzbek, Russian or English.
 
-## E-mail setup (needed for e-mail recovery and for the bot's verification code)
-**Option A (no Brevo, no domain): send through your own Gmail with Google Apps Script.** Steps are at the top of `gmail-relay.gs`. Render env: `MAIL_WEBHOOK_URL` + `MAIL_WEBHOOK_SECRET`. Logs should show `e-mail: gmail-relay`. (Gmail limit ~100 mails/day.)
+## Optional e-mail setup (not used for password recovery)
+**Optional Gmail relay:** send non-recovery admin messages through your own Gmail with Google Apps Script. Open `gmail-relay.gs` in Apps Script and replace the `SECRET` placeholder with a unique random secret (32+ characters). Deploy it as a **Web app**, execute as **Me**, and set access to **Anyone**. Authorize Gmail sending. Copy the deployed `/exec` URL (not the editor URL) into Render as `MAIL_WEBHOOK_URL`, and put the exact same secret into Render as `MAIL_WEBHOOK_SECRET`. Save the Render environment and redeploy. Logs should show `e-mail: gmail-relay`. This relay is not used for password recovery. If you edit the Apps Script later, use **Deploy → Manage deployments → Edit → New version**; otherwise Render may still call the old version. (Gmail sending limits apply.)
 
-**Option B: Render's FREE plan blocks SMTP (Gmail SMTP will not work there), so use an HTTPS e-mail API. Brevo is free (300 e-mails/day):**
+**Optional HTTPS e-mail API:** Render's FREE plan blocks SMTP, so an HTTPS provider such as Brevo can be used for non-recovery admin messages:
 1. Create an account at https://www.brevo.com
 2. *Senders, Domains & Dedicated IPs → Senders → Add a sender*: add the Gmail you want mail to come from and confirm the e-mail Brevo sends you.
 3. *SMTP & API → API keys → Generate a new API key*.
@@ -131,11 +117,10 @@ Tip: mails from a free Gmail sender can land in Spam at first — tell people to
 
 ## Deploy
 1. Upload this folder's contents to the GitHub repo (index.js and package.json at the repo root, site in `public/`).
-2. Render → Environment: `TELEGRAM_BOT_TOKEN`, `WEBHOOK_SECRET`, `FIREBASE_SERVICE_ACCOUNT`, `OWNER_EMAILS`, `BREVO_API_KEY`, `MAIL_FROM` (see `.env.example`).
+2. Render → Environment: `TELEGRAM_BOT_TOKEN` (must belong to `@KinoQuizofficial_bot`), `WEBHOOK_SECRET`, `FIREBASE_SERVICE_ACCOUNT`, `OWNER_EMAILS`, `PUBLIC_URL` (or rely on Render's `RENDER_EXTERNAL_URL`), and `SITE_ORIGIN`. E-mail variables are optional and are not used for password recovery.
 3. Firebase Console → Authentication → Sign-in method: **Email/Password** must be enabled.
-4. Open https://kino-quizz.onrender.com → **Sign in → Forgot password** with an owner e-mail → temporary password arrives by e-mail → set your own password.
-   (No e-mail yet? Set `OWNER_INITIAL_PASSWORD` (8+ chars) once, sign in with it, you are forced to change it.)
-5. Owners/admins: Profile → Telegram → Connect, to receive new-order alerts in the bot.
+4. Open https://kino-quizz.onrender.com, sign in, connect the owner Telegram account in Profile, and generate one-time recovery codes. If an owner account must be claimed on first deployment, temporarily set `OWNER_INITIAL_PASSWORD` in Render and change it after signing in.
+5. Owners/admins: Profile → Telegram → Connect, to receive recovery-review and new-order alerts in the bot. If using a support group, set `SUPPORT_GROUP_ID` and add the bot to that group.
 
 `seed.js` is optional (manual owner creation from a PC).
 

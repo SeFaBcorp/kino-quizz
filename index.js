@@ -128,7 +128,7 @@ async function pickUsername(base, uid) {
 }
 // Login name OR e-mail -> Firebase user (or null).
 async function findUser(identifier) {
-  const id = lower(identifier); if (!id) return null;
+  const id = lower(identifier).replace(/^@/, ''); if (!id) return null;
   try {
     if (id.includes('@')) return await auth.getUserByEmail(id);
     const s = await db.doc('usernames/' + id).get();
@@ -139,6 +139,7 @@ async function findUser(identifier) {
 async function issueTemp(uid) {
   const pw = tempPw();
   await auth.updateUser(uid, { password: pw });
+  await auth.revokeRefreshTokens(uid).catch(e => console.error('refresh-token revoke after temp reset:', e.message));
   await db.doc('users/' + uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true });
   return pw;
 }
@@ -157,11 +158,11 @@ async function ensureOwner(email) {
   const ref = db.doc('users/' + u.uid), d = (await ref.get()).data() || {};
   if (!created && d.role !== 'owner' && !d.seeded) {
     // The account existed before the server claimed it (e.g. self-registered on the site, which only gave "member").
-    // Reset its password so only the real mailbox owner can get in (via "Forgot password"), and sign out old sessions.
+    // Reset its password so only the real mailbox owner can get in (using OWNER_INITIAL_PASSWORD or a previously configured recovery method), and sign out old sessions.
     usedInitial = !!initial;
     await auth.updateUser(u.uid, { password: initial || randomPw(24), emailVerified: true });
     await auth.revokeRefreshTokens(u.uid); claimed = true;
-    console.log('owner account claimed:', email, usedInitial ? '-> sign in with OWNER_INITIAL_PASSWORD' : '-> use "Forgot password" to set a password');
+    console.log('owner account claimed:', email, usedInitial ? '-> sign in with OWNER_INITIAL_PASSWORD' : '-> set OWNER_INITIAL_PASSWORD in Render to regain initial access');
   }
   if ((u.customClaims || {}).role !== 'owner') await auth.setCustomUserClaims(u.uid, { ...(u.customClaims || {}), role: 'owner' });
   const username = d.username && await claimUsername(d.username, u.uid) ? d.username : await pickUsername(email.split('@')[0], u.uid);
@@ -216,7 +217,7 @@ const needOwner = async (req, res, next) => {
 };
 
 app.get('/healthz', (_, res) => res.send('KinoQuiz server OK'));
-app.get('/api/status', (_, res) => res.json({ mail: mailOn, bot: true, ai: !!AI_KEY }));
+app.get('/api/status', (_, res) => res.json({ mail: mailOn, mailProvider: mailKind, bot: true, ai: !!AI_KEY }));
 
 // Public sign-up. The server guarantees BOTH the e-mail and the username are unique.
 app.post('/api/register', wrap(async (req, res) => {
@@ -250,25 +251,73 @@ app.post('/api/resolve-login', wrap(async (req, res) => {
   return r.ok ? res.json({ email: u.email }) : bad();
 }));
 
-// Forgot password BY E-MAIL: we e-mail a temporary password. The old password is only replaced if the e-mail was really sent.
-app.post('/api/forgot', wrap(async (req, res) => {
-  const id = lower(req.body.identifier);
-  if (!id) return res.status(400).json({ code: 'bad-request', error: 'Missing e-mail or username' });
-  if (!mailOn) return res.status(503).json({ code: 'mail-off', error: 'E-mail is not set up on the server yet.' });
-  if (!allow('fg:' + ipOf(req), 8, 3600e3)) return res.status(429).json({ code: 'rate', error: 'Too many attempts' });
-  let u = await findUser(id);
-  if (!u && OWNERS.includes(id)) { await ensureOwner(id).catch(() => {}); u = await findUser(id); }
-  if (u && u.email && allow('fg:' + u.uid, 3, 3600e3)) {
-    const d = (await db.doc('users/' + u.uid).get()).data() || {};
-    const pw = tempPw(), fl = LANGS.includes(req.body.lang) ? req.body.lang : 'en';   // the site sends the language the visitor is using
-    const t1 = Date.now(), sent = await mail(u.email, MAILT.temp[fl].s, MAILT.temp[fl].b(d.username, u.email, pw));
-    note('site', id, 'found', sent ? 'e-mail handed to the e-mail service' : 'e-mail FAILED: ' + (lastMailErr || 'unknown'), Date.now() - t1);
-    if (!sent) return res.status(502).json({ code: 'mail-failed', error: 'Could not send the e-mail.' });
-    await auth.updateUser(u.uid, { password: pw });
-    await db.doc('users/' + u.uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true });
+// Telegram-first account recovery. No email is sent and no password is changed by an unauthenticated request.
+// Users generate one-time recovery codes while signed in (after recent password re-authentication).
+app.post('/api/recovery/codes', needUser, wrap(async (req, res) => {
+  const age = Math.floor(Date.now() / 1000) - Number(req.user.auth_time || 0);
+  if (!req.user.auth_time || age < 0 || age > 300) return res.status(401).json({ code: 'recent-login-required', error: 'Please sign in again to create recovery codes.' });
+  if (!allow('recovery-generate:' + req.user.uid, 3, 3600e3)) return res.status(429).json({ code: 'rate', error: 'Too many code generations. Try again later.' });
+  const codes = Array.from({ length: 10 }, () => crypto.randomBytes(10).toString('hex').toUpperCase());
+  await db.doc('recoveryCodes/' + req.user.uid).set({ hashes: codes.map(sha), createdAt: Date.now(), updatedAt: Date.now() });
+  res.json({ ok: true, codes, count: codes.length }); // plaintext is returned once only; Firestore stores hashes
+}));
+
+// Redeem a one-time recovery code. The same response is used for unknown accounts and invalid codes.
+app.post('/api/recovery/redeem', wrap(async (req, res) => {
+  const id = lower(req.body.identifier).replace(/^@/, ''), code = String(req.body.code || '').replace(/[\s-]/g, '').toUpperCase();
+  const password = String(req.body.password || '');
+  if (!id || !/^[A-F0-9]{20}$/.test(code) || password.length < 10 || password.length > 128)
+    return res.status(400).json({ code: 'recovery-invalid', error: 'Check your login, recovery code and new password (at least 10 characters).' });
+  const key = sha(id);
+  if (!allow('recovery-ip:' + ipOf(req), 8, 3600e3) || !allow('recovery-id:' + key, 5, 3600e3))
+    return res.status(429).json({ code: 'rate', error: 'Too many attempts. Try again later.' });
+  const u = await findUser(id);
+  if (!u) return res.status(400).json({ code: 'recovery-invalid', error: 'Login or recovery code is incorrect.' });
+  const ref = db.doc('recoveryCodes/' + u.uid), wanted = sha(code);
+  const consumed = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return false;
+    const data = snap.data(), hashes = Array.isArray(data.hashes) ? data.hashes.slice() : [];
+    const i = hashes.findIndex(h => sameHash(String(h), wanted));
+    if (i < 0) return false;
+    hashes.splice(i, 1);
+    tx.set(ref, { hashes, updatedAt: Date.now() }, { merge: true });
+    return true;
+  });
+  if (!consumed) return res.status(400).json({ code: 'recovery-invalid', error: 'Login or recovery code is incorrect.' });
+  try {
+    await auth.updateUser(u.uid, { password });
+  } catch (e) {
+    console.error('recovery password update failed:', e.message);
+    return res.status(500).json({ code: 'recovery-update-failed', error: 'The code was accepted but the password could not be updated. Contact support.' });
   }
-  if (!u) note('site', id, 'NOT FOUND (no e-mail sent)', 'typed e-mail/username is not an account');
-  res.json({ ok: true });   // same answer whether or not the account exists
+  await auth.revokeRefreshTokens(u.uid).catch(e => console.error('refresh-token revoke after recovery:', e.message));
+  await db.doc('users/' + u.uid).set({ mustChange: false, passwordResetAt: Date.now() }, { merge: true }).catch(e => console.error('recovery profile update failed:', e.message));
+  note('site-recovery-code', id, 'verified', 'one-time recovery code redeemed');
+  res.json({ ok: true });
+}));
+
+// Existing users without Telegram or recovery codes can request a human review.
+// The request never resets a password automatically. An admin must independently verify ownership.
+app.post('/api/recovery/request', wrap(async (req, res) => {
+  const id = lower(req.body.identifier).replace(/^@/, '');
+  if (!id || id.length > 120) return res.status(400).json({ code: 'bad-request', error: 'Enter your account login or email.' });
+  if (!allow('recovery-help-ip:' + ipOf(req), 3, 3600e3) || !allow('recovery-help-id:' + sha(id), 2, 24 * 3600e3))
+    return res.status(429).json({ code: 'rate', error: 'Too many requests. Try again later.' });
+  const u = await findUser(id);
+  const ticket = crypto.randomBytes(4).toString('hex').toUpperCase();
+  const profile = u ? ((await db.doc('users/' + u.uid).get()).data() || {}) : {};
+  await db.doc('recoveryTickets/' + ticket).create({
+    uid: u ? u.uid : null, username: u ? String(profile.username || '') : '',
+    email: u ? String(u.email || '') : '', status: 'pending', createdAt: Date.now(), exp: Date.now() + 48 * 3600e3
+  });
+  alertTeam(`🛡️ <b>KinoQuiz account recovery review</b>
+Ticket: <code>${ticket}</code>
+Identifier: <code>${esc(maskEmail(id))}</code>
+Account: <code>${esc(u ? (profile.username || 'matched account') : 'no matching account')}</code> · ${u ? esc(maskEmail(u.email)) : '—'}
+Do not disclose account existence. Independently verify identity before using /recoveryapprove ${ticket}; otherwise use /recoveryreject ${ticket}.`).catch(e => console.error('recovery ticket alert:', e.message));
+  if (!u) console.log('recovery help request: unknown account, ticket', ticket);
+  res.json({ ok: true, ticket, message: 'Request received. If the account exists, the team will review it.' });
 }));
 
 // Called by the site right after every sign-in: the SERVER decides the role (owner/admin/member).
@@ -277,8 +326,8 @@ app.post('/api/session', needUser, wrap(async (req, res) => {
   let d = (await ref.get()).data();
   if (OWNERS.includes(email) && (!d || d.role !== 'owner')) {
     const r = await ensureOwner(email);
-    // A self-registered account with an owner's e-mail was just reset: the real owner must use "Forgot password".
-    if (r.claimed) return res.status(403).json({ code: 'owner-claimed', error: 'Owner account was reset. Use Forgot password.' });
+    // A self-registered account with an owner's e-mail was just reset: the real owner must use OWNER_INITIAL_PASSWORD or a previously configured recovery method.
+    if (r.claimed) return res.status(403).json({ code: 'owner-claimed', error: 'Owner account was reset. Use OWNER_INITIAL_PASSWORD or contact the owner administrator.' });
     d = (await ref.get()).data();
   }
   if (!d) {   // account without a profile document (older sign-ups)
@@ -649,7 +698,7 @@ async function ai(chatId, text, lang) {
   if (!AI_KEY) return null;
   const prods = await productList();
   const h = history.get(chatId) || []; h.push({ role: 'user', content: text });
-  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot (it asks for their e-mail, sends a code to that e-mail, then gives a temporary password). Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
+  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot. A temporary password is sent here only when this Telegram chat is already linked to the KinoQuiz account. Otherwise they must use a one-time recovery code on the website or request administrator review. Never claim an email was sent. Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
   const sys = LANG_NAME[lang] ? system + `\nThe person chose ${LANG_NAME[lang]} for this chat: always write your answer in ${LANG_NAME[lang]}, even if they write in another language.` : system;
   let out = '';
   try {
@@ -701,19 +750,7 @@ async function saveLang(chat, lang) {
 const detectLang = m => { const c = String(m.from?.language_code || '').slice(0, 2).toLowerCase(); return LANGS.includes(c) ? c : 'en'; };
 const langOf = detectLang;
 
-// What goes in the e-mails (uz / ru / en).
-const MAILT = {
-  code: {
-    en: { s: 'KinoQuiz: your verification code', b: c => `Your KinoQuiz Telegram verification code: ${c}\n\nType it in the bot within 10 minutes. If you did not ask for it, ignore this e-mail.\n\n— KinoQuiz` },
-    ru: { s: 'KinoQuiz: код подтверждения', b: c => `Ваш код подтверждения KinoQuiz для Telegram: ${c}\n\nВведите его в боте в течение 10 минут. Если вы его не запрашивали, просто проигнорируйте это письмо.\n\n— KinoQuiz` },
-    uz: { s: 'KinoQuiz: tasdiqlash kodi', b: c => `KinoQuiz Telegram tasdiqlash kodingiz: ${c}\n\nUni 10 daqiqa ichida botga yozing. Agar siz so‘ramagan bo‘lsangiz, bu xatga e’tibor bermang.\n\n— KinoQuiz` }
-  },
-  temp: {
-    en: { s: 'KinoQuiz: your temporary password', b: (n, email, pw) => `Hello${n ? ' ' + n : ''},\n\nSomeone (hopefully you) asked to recover access to KinoQuiz.\n\nLogin: ${email}  (or your username: ${n || '-'})\nTemporary password: ${pw}\n\nSign in with it — KinoQuiz will ask you to choose a new password right away. It stops working after 24 hours.\nIf this was not you, you can ignore this e-mail, but we recommend changing your password.\n\n— KinoQuiz` },
-    ru: { s: 'KinoQuiz: ваш временный пароль', b: (n, email, pw) => `Здравствуйте${n ? ', ' + n : ''}!\n\nКто-то (надеемся, вы) запросил восстановление доступа к KinoQuiz.\n\nЛогин: ${email}  (или имя пользователя: ${n || '-'})\nВременный пароль: ${pw}\n\nВойдите с этим паролем — KinoQuiz сразу попросит выбрать новый. Пароль действует 24 часа.\nЕсли это были не вы, просто проигнорируйте письмо, но лучше сменить пароль.\n\n— KinoQuiz` },
-    uz: { s: 'KinoQuiz: vaqtinchalik parolingiz', b: (n, email, pw) => `Salom${n ? ', ' + n : ''}!\n\nKimdir (umid qilamizki, siz) KinoQuiz’ga kirishni tiklashni so‘radi.\n\nLogin: ${email}  (yoki foydalanuvchi nomi: ${n || '-'})\nVaqtinchalik parol: ${pw}\n\nShu parol bilan kiring — KinoQuiz darhol yangi parol o‘rnatishni so‘raydi. Parol 24 soat amal qiladi.\nAgar bu siz bo‘lmasangiz, xatga e’tibor bermang, lekin parolni almashtirishni tavsiya qilamiz.\n\n— KinoQuiz` }
-  }
-};
+// Temporary-password messages sent through Telegram (uz / ru / en).
 const TEMPT = {
   en: { h: 'Temporary password', login: 'Login', or: 'or', pw: 'Password', note: 'You will be asked to set a new password right after you sign in. It works for 24 hours.' },
   ru: { h: 'Временный пароль', login: 'Логин', or: 'или', pw: 'Пароль', note: 'Сразу после входа сайт попросит задать новый пароль. Действует 24 часа.' },
@@ -722,16 +759,13 @@ const TEMPT = {
 
 // Bot texts (uz / ru / en, in the language the person chose).
 const TX = {
-  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password\n/lang — change language\n/unlink — disconnect this chat from your account\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль\n/lang — сменить язык\n/unlink — отключить этот чат от аккаунта\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash\n/lang — tilni o‘zgartirish\n/unlink — bu chatni hisobdan uzish\n/help — shu yordam' },
-  askEmail: { en: '🔑 Password recovery.\nSend me the <b>e-mail</b> you registered with.\n(/cancel to stop)', ru: '🔑 Восстановление пароля.\nПришлите <b>email</b>, с которым вы регистрировались.\n(/cancel — отмена)', uz: '🔑 Parolni tiklash.\nRo‘yxatdan o‘tgan <b>email</b> manzilingizni yuboring.\n(/cancel — bekor qilish)' },
-  badEmail: { en: 'That does not look like an e-mail. Send the e-mail of your account, or /cancel.', ru: 'Это не похоже на email. Пришлите email аккаунта или /cancel.', uz: 'Bu email emasga o‘xshaydi. Hisob emailini yuboring yoki /cancel.' },
-  codeSent: { en: '📧 If that e-mail is registered, I sent a 6-digit code to it. Type the code here (valid 10 minutes). Check the Spam folder too.', ru: '📧 Если этот email зарегистрирован, я отправил на него 6-значный код. Введите код здесь (действует 10 минут). Проверьте и папку «Спам».', uz: '📧 Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga 6 xonali kod yubordim. Kodni shu yerga yozing (10 daqiqa amal qiladi). Spam papkasini ham tekshiring.' },
-  askCode: { en: 'Send the 6-digit code from the e-mail, or /cancel.', ru: 'Пришлите 6-значный код из письма или /cancel.', uz: 'Emaildagi 6 xonali kodni yuboring yoki /cancel.' },
-  badCode: { en: '❌ Wrong code.', ru: '❌ Неверный код.', uz: '❌ Kod noto‘g‘ri.' },
+  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password (linked Telegram)\n/lang — change language\n/unlink — disconnect this chat from your account\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль (привязанный Telegram)\n/lang — сменить язык\n/unlink — отключить этот чат от аккаунта\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash (ulangan Telegram)\n/lang — tilni o‘zgartirish\n/unlink — bu chatni hisobdan uzish\n/help — shu yordam' },
+  askEmail: { en: '🔑 Password recovery. Send your KinoQuiz username or account e-mail. If this Telegram chat is linked to that account, I can verify you here. (/cancel to stop)', ru: '🔑 Восстановление пароля. Пришлите логин KinoQuiz или email аккаунта. Если этот Telegram подключён к аккаунту, я смогу подтвердить вас здесь. (/cancel — отмена)', uz: '🔑 Parolni tiklash. KinoQuiz loginingiz yoki hisob emailini yuboring. Agar shu Telegram hisobingizga ulangan bo‘lsa, sizni shu yerda tasdiqlayman. (/cancel — bekor qilish)' },
+  badEmail: { en: 'Enter your KinoQuiz username or account e-mail, or /cancel.', ru: 'Пришлите логин KinoQuiz или email аккаунта, либо /cancel.', uz: 'KinoQuiz loginingiz yoki hisob emailini yuboring, yoki /cancel.' },
+  notVerified: { en: 'I could not verify that this Telegram chat belongs to the account. Use a one-time recovery code on the KinoQuiz website. If you never created one, request an administrator review from the Forgot Password screen.', ru: 'Не удалось подтвердить, что этот Telegram принадлежит аккаунту. Используйте одноразовый код восстановления на сайте KinoQuiz. Если вы его не создавали, запросите проверку администратора на экране восстановления пароля.', uz: 'Bu Telegram chat hisobingizga tegishli ekanini tasdiqlay olmadim. KinoQuiz saytida bir martalik tiklash kodidan foydalaning. Agar oldindan yaratmagan bo‘lsangiz, Parolni tiklash oynasidan administrator tekshiruvini so‘rang.' },
   expired: { en: '⌛ That request expired. Send /forgot to start again.', ru: '⌛ Запрос устарел. Отправьте /forgot, чтобы начать заново.', uz: '⌛ So‘rov muddati tugadi. Qayta boshlash uchun /forgot yuboring.' },
   cancel: { en: 'Cancelled.', ru: 'Отменено.', uz: 'Bekor qilindi.' },
   rate: { en: '⏳ Too many requests. Please try again later.', ru: '⏳ Слишком много запросов. Попробуйте позже.', uz: '⏳ So‘rovlar juda ko‘p. Keyinroq urinib ko‘ring.' },
-  noMail: { en: 'E-mail sending is not set up yet, so I cannot verify you. Our team was notified.', ru: 'Отправка email ещё не настроена, поэтому я не могу вас проверить. Команда уведомлена.', uz: 'Email yuborish hali sozlanmagan, shuning uchun tasdiqlay olmayman. Jamoa xabardor qilindi.' },
   linked: { en: '✅ Telegram connected to your KinoQuiz account.', ru: '✅ Telegram подключён к вашему аккаунту KinoQuiz.', uz: '✅ Telegram KinoQuiz hisobingizga ulandi.' },
   linkExpired: { en: '⚠️ This code expired. Press Connect again on the site.', ru: '⚠️ Код устарел. Нажмите «Подключить» на сайте ещё раз.', uz: '⚠️ Kod eskirgan. Saytda “Ulash” tugmasini qayta bosing.' },
   unlinked: { en: '🔌 This chat is no longer connected to a KinoQuiz account.', ru: '🔌 Этот чат больше не подключён к аккаунту KinoQuiz.', uz: '🔌 Bu chat endi KinoQuiz hisobiga ulanmagan.' },
@@ -749,14 +783,12 @@ Object.assign(TX, {
 Object.assign(TX, {
   chooseLang: { en: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', ru: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', uz: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>' },
   langSet: { en: '✅ Language: English', ru: '✅ Язык: русский', uz: '✅ Til: o‘zbekcha' },
-  mailFail: { en: '⚠️ I could not send the e-mail right now. Please try again in a few minutes — our team was notified.', ru: '⚠️ Сейчас не удалось отправить письмо. Попробуйте через несколько минут — команда уведомлена.', uz: '⚠️ Hozir emailni yuborib bo‘lmadi. Bir necha daqiqadan so‘ng qayta urinib ko‘ring — jamoa xabardor qilindi.' },
   linkUsage: { en: 'Send /link and the code shown on the site, for example: /link ABC123', ru: 'Отправьте /link и код с сайта, например: /link ABC123', uz: 'Saytdagi kod bilan /link yuboring, masalan: /link ABC123' }
 });
 const tx = (lang, k) => (TX[k][lang] || TX[k].en);
 
-// Password-recovery state lives in Firestore (tgRecovery/{chat}), so a server restart or sleep between
-// "the code was e-mailed" and "the person types it" no longer loses it (it used to be in memory only).
-const recCache = new Map();   // chatId -> { step:'email'|'code', uid, hash, exp, tries }
+// Short-lived Telegram recovery conversation state is stored in Firestore so Render restarts do not lose it.
+const recCache = new Map();   // chatId -> { step:'identifier', exp }
 const recChecked = new Set();   // chats whose state we already looked up (one server = the only writer, so 'none' stays true)
 async function recDel(chat) { recCache.delete(chat); recChecked.add(chat); await db.doc('tgRecovery/' + chat).delete().catch(() => {}); }
 async function recGet(chat) {
@@ -782,52 +814,26 @@ function note(who, email, account, result, ms) {
   console.log(`recovery: ${who} ${maskEmail(email)} | account: ${account} | ${result}${ms != null ? ' | ' + ms + ' ms' : ''}`);
 }
 const alertTeam = async text => { for (const c of await supportChats()) await say(c, text); };
-async function recoveryEmail(chat, text, lang, from) {
-  const email = lower(text);
-  if (!isEmail(email)) return say(chat, tx(lang, 'badEmail'));
-  if (!allow('botfg:' + email, 3, 3600e3) || !allow('botfg:' + chat, 6, 3600e3)) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
-  const u = await findUser(email);
-  if (!u) {   // same answer and same speed whether or not the e-mail exists (no account guessing)
-    note('bot', email, 'NOT FOUND (no e-mail sent)', 'typed address is not an account on the site');
-    if (!mailOn) { await recDel(chat); return say(chat, tx(lang, 'noMail')); }
-    await recSet(chat, { step: 'code', uid: null, hash: null, exp: Date.now() + 600000, tries: 0 });
-    return say(chat, tx(lang, 'codeSent'));
-  }
-  const [prof, linked] = await Promise.all([db.doc('users/' + u.uid).get(), chatOf(u.uid)]);
-  const d = prof.data() || {};
-  // This Telegram chat was connected to the account from inside the site: that is proof enough, no e-mail needed (instant).
-  if (linked === chat) { note('bot', email, 'found', 'instant: this Telegram chat is linked to the account'); await recDel(chat); return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid))); }
-  if (!mailOn) {
-    note('bot', email, 'found', 'e-mail is not configured on the server');
+async function recoveryIdentifier(chat, text, lang, from) {
+  const identifier = lower(text).replace(/^@/, '');
+  if (!identifier || identifier.length > 120) return say(chat, tx(lang, 'badEmail'));
+  if (!allow('botfg:' + sha(identifier), 3, 3600e3) || !allow('botfgchat:' + chat, 6, 3600e3)) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
+  const u = await findUser(identifier);
+  if (!u) {
+    note('bot', identifier, 'not disclosed', 'unknown account or unlinked Telegram');
     await recDel(chat);
-    alertTeam(`🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): e-mail is not configured.`).catch(() => {});
-    return say(chat, tx(lang, 'noMail'));
+    return say(chat, tx(lang, 'notVerified'));
   }
-  const code = String(crypto.randomInt(100000, 1000000)), hash = sha(code);
-  await recSet(chat, { step: 'code', uid: u.uid, hash, exp: Date.now() + 600000, tries: 0 });
-  const reply = await say(chat, tx(lang, 'codeSent'));   // answer immediately; the e-mail goes out in the background
-  const t1 = Date.now();
-  mail(u.email, MAILT.code[lang].s, MAILT.code[lang].b(code)).then(async ok => {
-    note('bot', email, 'found', ok ? 'e-mail handed to the e-mail service (if it is not in the inbox, check Spam and the sender Gmail Sent folder)' : 'e-mail FAILED: ' + (lastMailErr || 'unknown'), Date.now() - t1);
-    if (ok) return;
-    // The e-mail did NOT go out: say so (the person must not wait for nothing), free their tries, tell the team why.
-    refund('botfg:' + email); refund('botfg:' + chat);
-    const st = await recGet(chat); if (st && st.hash === hash) await recDel(chat);
-    await say(chat, tx(lang, 'mailFail'));
-    await alertTeam(`🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): the e-mail could not be sent — ${esc(lastMailErr || 'unknown error')}. Send /diag mail to the bot to test it.`);
-  }).catch(e => console.error('recovery mail:', e.message));
-  return reply;
-}
-async function recoveryCode(chat, text, lang) {
-  const st = await recGet(chat);
-  if (!st) return say(chat, tx(lang, 'expired'));
-  const code = text.replace(/[\s-]/g, '');   // "123 456" and "123-456" work too
-  if (!/^\d{6}$/.test(code)) return say(chat, tx(lang, 'askCode'));
-  if (++st.tries > 5) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
-  if (!st.uid || !st.hash || !sameHash(st.hash, sha(code))) { await recSet(chat, st); return say(chat, tx(lang, 'badCode')); }
+  const linked = await chatOf(u.uid);
+  if (String(linked) !== String(chat)) {
+    note('bot', identifier, 'not disclosed', 'unknown account or unlinked Telegram');
+    await recDel(chat);
+    return say(chat, tx(lang, 'notVerified'));
+  }
+  const d = (await db.doc('users/' + u.uid).get()).data() || {};
+  note('bot', identifier, 'verified', 'Telegram chat matches linked account');
   await recDel(chat);
-  const u = await auth.getUser(st.uid), d = (await db.doc('users/' + st.uid).get()).data() || {};
-  return say(chat, tempMessage(lang, u, d, await issueTemp(st.uid)));
+  return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid)));
 }
 
 // Connect this Telegram chat to the account that created the code on the site (/start link_CODE or /link CODE).
@@ -899,11 +905,32 @@ async function handleText(chat, text, from, lang) {
   const cmd = (text.match(/^\/(\w+)(?:@\w+)?(?:\s+(.*))?$/s) || [])[1]?.toLowerCase();
   const arg = (text.match(/^\/\w+(?:@\w+)?\s+(.*)$/s) || [])[1] || '';
   if (cmd === 'diag' && (await adminChats()).includes(chat)) return diag(chat, /^mail$/i.test(arg.trim()));
+  if (cmd === 'recoveryapprove' || cmd === 'recoveryreject') {
+    if (!(await adminChats()).includes(chat)) return say(chat, '⛔ Admin access required.');
+    const ticketId = String(arg || '').trim().toUpperCase();
+    if (!/^[A-F0-9]{8}$/.test(ticketId)) return say(chat, 'Usage: /' + cmd + ' TICKET');
+    const ref = db.doc('recoveryTickets/' + ticketId), snap = await ref.get();
+    if (!snap.exists || snap.data().status !== 'pending' || snap.data().exp < Date.now()) return say(chat, 'Ticket not found, expired, or already handled.');
+    const ticket = snap.data();
+    if (cmd === 'recoveryreject') { await ref.update({ status: 'rejected', reviewedAt: Date.now(), reviewedBy: chat }); return say(chat, 'Ticket ' + ticketId + ' rejected.'); }
+    if (!ticket.uid) return say(chat, 'No matching account was found for this request.');
+    const claimed = await db.runTransaction(async tx => { const s = await tx.get(ref); if (!s.exists || s.data().status !== 'pending' || s.data().exp < Date.now()) return false; tx.update(ref, { status: 'processing', reviewedBy: chat, reviewedAt: Date.now() }); return true; });
+    if (!claimed) return say(chat, 'Ticket is already being handled.');
+    try {
+      const account = await auth.getUser(ticket.uid), profile = (await db.doc('users/' + ticket.uid).get()).data() || {};
+      const pw = await issueTemp(ticket.uid);
+      await ref.update({ status: 'approved', completedAt: Date.now() });
+      return say(chat, `✅ <b>Ticket ${ticketId} approved</b>
+Account: <code>${esc(profile.username || account.email || ticket.uid)}</code>
+Temporary password: <code>${esc(pw)}</code>
+Deliver it only after independently verifying the person's identity. They must change it immediately.`);
+    } catch (e) { await ref.update({ status: 'pending', reviewedBy: null, reviewedAt: null }).catch(() => {}); throw e; }
+  }
   if (cmd === 'link') return say(chat, tx(lang, 'linkUsage'));
   if (cmd === 'cancel') { await recDel(chat); return say(chat, tx(lang, 'cancel')); }
   if (cmd === 'lang' || cmd === 'language') return askLang(chat, '/lang');
   if (cmd === 'forgot' || cmd === 'reset' || (cmd === 'start' && arg.trim() === 'forgot')) {   // password recovery by bot
-    await recSet(chat, { step: 'email', exp: Date.now() + 600000 });
+    await recSet(chat, { step: 'identifier', exp: Date.now() + 600000 });
     return say(chat, tx(lang, 'askEmail'));
   }
   if (cmd === 'unlink') {
@@ -913,7 +940,7 @@ async function handleText(chat, text, from, lang) {
   }
   if (cmd === 'start' || cmd === 'help') return say(chat, esc(tx(lang, 'welcome')));
   const st = await recGet(chat);
-  if (st) return st.step === 'email' ? recoveryEmail(chat, text, lang, from) : recoveryCode(chat, text, lang);
+  if (st) return st.step === 'identifier' ? recoveryIdentifier(chat, text, lang, from) : (recDel(chat), say(chat, tx(lang, 'expired')));
   if (/^\d{6}$/.test(text.replace(/[\s-]/g, ''))) return say(chat, tx(lang, 'expired'));
   if (cmd) return say(chat, esc(tx(lang, 'welcome')));
   if (limited(chat)) return;
@@ -970,7 +997,7 @@ async function ensureOwners() {
   for (const email of OWNERS) {
     try {
       const r = await ensureOwner(email);
-      console.log(r.created ? `owner created: ${email}` + (r.usedInitial ? ' (sign in with OWNER_INITIAL_PASSWORD, you must change it)' : ' -> open the site, press "Forgot password" to set your password') : `owner ok: ${email}`);
+      console.log(r.created ? `owner created: ${email}` + (r.usedInitial ? ' (sign in with OWNER_INITIAL_PASSWORD, you must change it)' : ' -> open the site and sign in with OWNER_INITIAL_PASSWORD') : `owner ok: ${email}`);
     } catch (e) { console.error('owner setup failed for', email, '-', e.message); }
   }
 }
@@ -986,18 +1013,26 @@ app.listen(E.PORT || 3000, async () => {
   console.log('server up', '| e-mail:', mailKind === 'OFF' ? 'OFF (set MAIL_WEBHOOK_URL + MAIL_WEBHOOK_SECRET)' : mailKind, '| AI:', AI_KEY ? 'on' : 'off');
   if (!(GAS_URL && GAS_SECRET) && (BREVO || RESEND) && !FROM_EMAIL) console.error('MAIL_FROM is missing: set it to the sender address you verified at your e-mail provider.');
   if (mailKind === 'smtp') mailer.verify().then(() => console.log('smtp ok')).catch(e => console.error('smtp NOT working (Render free plan blocks SMTP ports):', e.message));
-  if (PUBLIC) {
+  const botIdentity = await tg('getMe', {}).catch(e => ({ ok: false, description: e.message }));
+  const actualBot = botIdentity && botIdentity.ok && botIdentity.result ? botIdentity.result.username : '';
+  const botMatches = actualBot.toLowerCase() === 'kinoquizofficial_bot';
+  if (!actualBot) console.error('Telegram bot identity check failed:', botIdentity && botIdentity.description || 'unknown error');
+  else if (!botMatches) console.error(`WARNING: TELEGRAM_BOT_TOKEN belongs to @${actualBot}, expected @KinoQuizofficial_bot. Webhook registration is skipped to avoid changing the wrong bot.`);
+  else console.log('Telegram bot identity verified: @' + actualBot);
+  if (PUBLIC && botMatches) {
     console.log('webhook:', (await tg('setWebhook', { url: `${PUBLIC}/telegram/${E.WEBHOOK_SECRET}`, allowed_updates: ['message', 'callback_query'] }).catch(e => ({ description: String(e) }))).description);
     // Free Render sleeps after 15 min without traffic; pinging ourselves keeps the bot awake.
     setInterval(() => fetch(PUBLIC + '/healthz').catch(() => {}), 10 * 60 * 1000);
-  } else console.log('PUBLIC_URL / RENDER_EXTERNAL_URL not set: Telegram webhook not registered');
+  } else if (!PUBLIC) console.log('PUBLIC_URL / RENDER_EXTERNAL_URL not set: Telegram webhook not registered');
   const CMDS = {
     en: [['start', 'Start / help'], ['forgot', 'Recover your password'], ['lang', 'Change language'], ['unlink', 'Disconnect this chat from your account']],
     ru: [['start', 'Начать / справка'], ['forgot', 'Восстановить пароль'], ['lang', 'Сменить язык'], ['unlink', 'Отключить чат от аккаунта']],
     uz: [['start', 'Boshlash / yordam'], ['forgot', 'Parolni tiklash'], ['lang', 'Tilni o‘zgartirish'], ['unlink', 'Chatni hisobdan uzish']]
   };
-  tg('setMyCommands', { commands: CMDS.en.map(([command, description]) => ({ command, description })) }).catch(() => {});
-  for (const l of ['ru', 'uz']) tg('setMyCommands', { language_code: l, commands: CMDS[l].map(([command, description]) => ({ command, description })) }).catch(() => {});
+  if (botMatches) {
+    tg('setMyCommands', { commands: CMDS.en.map(([command, description]) => ({ command, description })) }).catch(() => {});
+    for (const l of ['ru', 'uz']) tg('setMyCommands', { language_code: l, commands: CMDS[l].map(([command, description]) => ({ command, description })) }).catch(() => {});
+  }
   await ensureOwners();
   await publishRules();
   news.start();
