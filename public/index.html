@@ -1507,7 +1507,9 @@ function kqCleanNews(arr){
  return out;
 }
 /* Re-render after server data arrives, but never while someone is typing, creating, or mid-question. */
-function kqRefresh(){
+var KQ_RT=0;
+function kqRefresh(){if(KQ_RT)return;KQ_RT=setTimeout(function(){KQ_RT=0;kqRefreshNow()},120)}   /* news, collections, products, ranks... arrive one after another: draw once */
+function kqRefreshNow(){
  var ae=document.activeElement,md=$('#modal');
  var busy=(S.play&&!S.play.done)||S.view==='create'||(md&&!md.hidden)||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.id!=='searchbox'&&$('#main').contains(ae));
  if(!busy){renderMain();renderRail()}
@@ -1540,7 +1542,7 @@ window.kqApp={
  onNotice:function(c){toast(c==='owner-claimed'?L('Egasi hisobi xavfsizlik uchun tiklandi. “Parolni unutdingizmi?” orqali emailga vaqtinchalik parol oling.','Аккаунт владельца сброшен в целях безопасности. Нажмите «Забыли пароль?» и получите временный пароль на email.','The owner account was reset for security. Press “Forgot password?” and get a temporary password by e-mail.'):L('Vaqtinchalik parol muddati tugadi. “Parolni unutdingizmi?” orqali yangisini oling.','Срок временного пароля истёк. Запросите новый через «Забыли пароль?».','Your temporary password expired. Request a new one with “Forgot password?”.'))}
 };
 function me(){return S.session?S.session.name:'guest'}
-function fmtDate(iso){try{var d=new Date(iso+'T12:00:00');if(isNaN(d))return '';return d.toLocaleDateString(LOCALE[S.lang],{day:'2-digit',month:'short',year:'numeric'})}catch(e){return ''}}
+function fmtDate(iso){try{var d=new Date(iso+'T12:00:00');if(isNaN(d))return '';if(S.lang==='uz')return ('0'+d.getDate()).slice(-2)+' '+['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','dek'][d.getMonth()]+' '+d.getFullYear();return d.toLocaleDateString(LOCALE[S.lang],{day:'2-digit',month:'short',year:'numeric'})}catch(e){return ''}}
 
 function allCollections(){
  var out=SEED_COLS.concat(S.cols);
@@ -1785,9 +1787,13 @@ function kqWm(){
 var KQ_LITE_LAST=null;
 function kqLite(){var w=window.innerWidth,co=false,lo=false;try{co=matchMedia('(pointer:coarse)').matches}catch(e){}try{lo=!!(navigator.deviceMemory&&navigator.deviceMemory<=2)}catch(e){}return w<=900||co||lo}
 (function(){var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){var l=kqLite();if(KQ_LITE_LAST!==null&&l!==KQ_LITE_LAST&&typeof renderScene==='function')renderScene();KQ_LITE_LAST=l},250)});KQ_LITE_LAST=kqLite();document.addEventListener('visibilitychange',function(){document.documentElement.classList.toggle('fx-hidden',document.hidden)})})();
+var KQ_SCENE_KEY='';
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
+ var key=pk+'|'+(on?1:0)+'|'+(kqLite()?1:0);
+ if(key===KQ_SCENE_KEY&&el.firstChild){document.documentElement.setAttribute('data-fx','on');return}   /* same scene already on screen: leave it running */
+ KQ_SCENE_KEY=key;
  if(!c||!on){el.innerHTML='';document.documentElement.removeAttribute('data-fx');return}
  document.documentElement.setAttribute('data-fx','on');
  var lite=kqLite(),n=Math.round(c.n*(lite?.4:1)),r=scRand(3),ps='',i;

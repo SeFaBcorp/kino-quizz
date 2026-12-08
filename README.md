@@ -124,3 +124,8 @@ On the first run after this update the old small stories are removed automatical
 ## Faster sign-in (v28)
 The signed-in user is remembered on the device, so the site shows the account immediately (Firebase confirms it a moment later), and Firebase now starts as soon
 as the page is parsed instead of after everything has loaded.
+
+## News in your language (v29)
+Uzbek / Russian / English versions come from the AI (best quality, needs `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). If there is no key, or the AI is
+down, the server now uses a free machine translation instead of leaving English, so the Uzbek interface always shows Uzbek news. Stories that were saved
+in English before are translated on the next refresh (up to 40 per run). When the AI works again, new stories use it automatically.

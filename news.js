@@ -21,6 +21,8 @@ const DEFAULT_FEEDS = [
   { name: 'The Hollywood Reporter', site: 'https://www.hollywoodreporter.com', url: 'https://www.hollywoodreporter.com/feed/' },
   { name: 'IMDb News', site: 'https://www.imdb.com/news/', url: gnews('site:imdb.com/news') },
   { name: 'Screen Daily', site: 'https://www.screendaily.com', url: gnews('site:screendaily.com') },
+  { name: 'Screen Rant', site: 'https://screenrant.com', url: 'https://screenrant.com/feed/' },
+  { name: 'Collider', site: 'https://collider.com', url: 'https://collider.com/feed/' },
   // Marvel and DC get their own feeds (every story is filed under that category)
   { name: 'Marvel news', site: 'https://www.marvel.com', url: gnews('Marvel Studios OR MCU OR Avengers'), cat: 'marvel' },
   { name: 'DC news', site: 'https://www.dc.com', url: gnews('DC Studios OR DCU OR Batman OR Superman'), cat: 'dc' },
@@ -78,6 +80,7 @@ function parseFeed(xml) {
 
 /* ---------- article pictures ---------- */
 // Many feeds (all Google News based ones) carry no picture, so the story page's own og:image is used.
+const UA = 'Mozilla/5.0 (compatible; KinoQuizBot/1.0; +link-preview)';
 function decodeGoogleNews(u) {                         // old-style Google News links hold the real URL inside the id
   try {
     const id = new URL(u).pathname.split('/').pop();
@@ -86,14 +89,36 @@ function decodeGoogleNews(u) {                         // old-style Google News 
     return m ? m[0].replace(/[^\x21-\x7e].*$/, '') : '';
   } catch { return ''; }
 }
-async function ogImage(url) {
+// New-style Google News links (CBMi.../AU_yqL...) are resolved through Google's own web endpoint (what the news.google.com page does).
+async function resolveGoogleNews(u) {
+  const quick = decodeGoogleNews(u);
+  if (quick && !/news\.google\.com/.test(quick)) return quick;
   try {
-    if (/news\.google\.com/.test(url)) { url = decodeGoogleNews(url); if (!url) return ''; }
-    const r = await fetch(url, {
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; KinoQuizBot/1.0; +link-preview)', accept: 'text/html,*/*;q=0.5' },
-      signal: AbortSignal.timeout(8000), redirect: 'follow',
-    });
-    if (!r.ok) return '';
+    const id = new URL(u).pathname.split('/').pop();
+    let sg = '', ts = '';
+    for (const base of ['https://news.google.com/rss/articles/', 'https://news.google.com/articles/']) {
+      const page = await fetch(base + id, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000), redirect: 'follow' }).then(r => r.text()).catch(() => '');
+      sg = (/data-n-a-sg="([^"]+)"/.exec(page) || [])[1] || ''; ts = (/data-n-a-ts="([^"]+)"/.exec(page) || [])[1] || '';
+      if (sg && ts) break;
+    }
+    if (!sg || !ts) return '';
+    const inner = `["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],"X","X",1,[1,1,1],1,1,null,0,0,null,0],"${id}",${ts},"${sg}"]`;
+    const body = 'f.req=' + encodeURIComponent(JSON.stringify([[['Fbv4je', inner]]]));
+    const txt = await fetch('https://news.google.com/_/DotsSplashUi/data/batchexecute', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8', 'user-agent': UA }, body, signal: AbortSignal.timeout(8000),
+    }).then(r => r.text());
+    const j = JSON.parse(txt.split('\n\n')[1]);
+    const real = JSON.parse(j[0][2])[1];
+    return /^https?:\/\//i.test(real) ? real : '';
+  } catch { return ''; }
+}
+// -> { real: the publisher's own link (for Google News stories), img: picture URL or '' }
+async function storyInfo(url) {
+  let real = '';
+  try {
+    if (/news\.google\.com/.test(url)) { real = await resolveGoogleNews(url); if (!real) return { real: '', img: '' }; url = real; }
+    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html,*/*;q=0.5' }, signal: AbortSignal.timeout(8000), redirect: 'follow' });
+    if (!r.ok) return { real, img: '' };
     const html = (await r.text()).slice(0, 400000);
     const metas = html.match(/<meta\b[^>]*>/gi) || [];
     for (const key of ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) {
@@ -103,11 +128,50 @@ async function ogImage(url) {
         if (!c) continue;
         let u = decodeEntities(c[1]).trim();
         try { u = new URL(u, r.url).href; } catch { continue; }
-        if (/^https:\/\//i.test(u) && u.length < 500) return u;
+        if (/^https:\/\//i.test(u) && u.length < 500) return { real, img: u };
       }
     }
   } catch { /* no picture */ }
-  return '';
+  return { real, img: '' };
+}
+
+
+/* ---------- free machine translation (used when there is no AI key, or the AI is down) ---------- */
+// Google Translate's public web endpoint: no key. Good enough to show Uzbek / Russian instead of English.
+async function mt(text, tl) {
+  text = String(text || '').trim();
+  if (!text) return '';
+  const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&dt=t&tl=' + tl + '&q=' + encodeURIComponent(text), {
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; KinoQuizBot/1.0)' }, signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) throw new Error('translate HTTP ' + r.status);
+  const j = await r.json();
+  const out = (Array.isArray(j[0]) ? j[0] : []).map(p => (p && p[0]) || '').join('').trim();
+  if (!out) throw new Error('translate: empty answer');
+  return out;
+}
+const stripSource = t => {                              // "Headline - Chosunbiz" -> "Headline" (only a short, publisher-like tail)
+  t = String(t || '').trim();
+  const m = /^(.{20,}?)\s+[-–—|]\s+([^-–—|:]{2,35})$/.exec(t);
+  return m && m[2].trim().split(/\s+/).length <= 4 ? m[1].trim() : t;
+};
+async function mtTr(title, about) {
+  title = stripSource(title); about = String(about || '').trim();
+  const en = { title: title.slice(0, 200), about: about.slice(0, 400) };
+  const [ut, ua, rt, ra] = await Promise.all([mt(title, 'uz'), mt(about, 'uz'), mt(title, 'ru'), mt(about, 'ru')]);
+  const cut = (t, a) => ({ title: t.slice(0, 200), about: a.slice(0, 400) });
+  return { uz: cut(ut, ua), ru: cut(rt, ra), en };
+}
+function guessCat(t) {
+  t = String(t).toLowerCase();
+  if (/marvel|avengers|\bmcu\b|spider-?man|x-men|\bthor\b|iron man|deadpool|black panther|doomsday/.test(t)) return 'marvel';
+  if (/\bdc\b|batman|superman|\bdcu\b|joker|justice league|wonder woman/.test(t)) return 'dc';
+  if (/\bf1\b|formula (1|one)|verstappen|hamilton|ferrari|leclerc|norris/.test(t)) return 'f1';
+  if (/messi|ronaldo|champions league|world cup|premier league|real madrid|barcelona|mbapp|haaland|football/.test(t)) return 'football';
+  if (/oscar|emmy|golden globe|bafta|award|nominat/.test(t)) return 'awards';
+  if (/cannes|venice|sundance|festival|tiff/.test(t)) return 'festivals';
+  if (/\bcast\b|casting|joins|to star|to play|will play|role/.test(t)) return 'casting';
+  return 'premieres';
 }
 
 export function setupNews({ app, db, needUser, wrap, allow, provider, key, model, openaiModel, env }) {
@@ -181,21 +245,44 @@ Rules:
     return res;
   }
 
-  /* stories saved in English while the AI was unavailable get their Uzbek / Russian / English versions later */
+  /* no AI (or AI down): only famous stories are published, translated by the free machine translation; if even that fails the English original is kept and fixed later */
+  async function fallbackBatch(batch, feed) {
+    const res = new Map();
+    await Promise.all(batch.map(async (x, j) => {
+      if (!BIG.test(x.title + ' ' + x.about)) return;           // not clearly big -> left for a later run (when the AI is back)
+      const cat = feed.cat || guessCat(x.title + ' ' + x.about);
+      try { res.set(j, { cat, imp: 4, mt: true, tr: await mtTr(x.title, x.about) }); }
+      catch { res.set(j, { cat, imp: 4, raw: true, tr: { en: { title: stripSource(x.title).slice(0, 200), about: x.about.slice(0, 400) } } }); }
+    }));
+    return res;
+  }
+
+  /* stories saved in English only (translation was unavailable) get their Uzbek / Russian / English versions here */
   async function retranslate() {
-    if (!key) return;
-    const docs = (await db.collection('news').where('raw', '==', true).limit(16).get()).docs;
-    for (let i = 0; i < docs.length; i += 4) {
-      const part = docs.slice(i, i + 4), res = await translate(part.map(d => ({ title: d.data().title, about: d.data().about })));
-      aiErr = '';
-      const wb = db.batch();
-      part.forEach((d, j) => {
-        const r = res.get(j); if (!r) return;
-        if (r.skip) return wb.delete(d.ref);
-        const keepCat = ['marvel', 'dc', 'football', 'f1'].includes(d.data().cat);
-        wb.update(d.ref, { tr: r.tr, title: r.tr.en.title, about: r.tr.en.about, raw: false, imp: r.imp, ...(keepCat ? {} : { cat: r.cat }) });
-      });
-      await wb.commit();
+    const docs = (await db.collection('news').where('raw', '==', true).limit(40).get()).docs;
+    const done = new Set();
+    if (key) {
+      try {
+        for (let i = 0; i < docs.length; i += 4) {
+          const part = docs.slice(i, i + 4), res = await translate(part.map(d => ({ title: d.data().title, about: d.data().about })));
+          aiErr = '';
+          const wb = db.batch();
+          part.forEach((d, j) => {
+            const r = res.get(j); if (!r) return;
+            done.add(d.id);
+            if (r.skip) return wb.delete(d.ref);
+            const keepCat = ['marvel', 'dc', 'football', 'f1'].includes(d.data().cat);
+            wb.update(d.ref, { tr: r.tr, title: r.tr.en.title, about: r.tr.en.about, raw: false, imp: r.imp, ...(keepCat ? {} : { cat: r.cat }) });
+          });
+          await wb.commit();
+        }
+      } catch (e) { aiErr = String(e.message || e).slice(0, 120); }
+    }
+    for (const d of docs.filter(d => !done.has(d.id))) {            // machine translation for what the AI could not do
+      try {
+        const o = d.data(), tr = await mtTr(o.title, o.about);
+        await d.ref.update({ tr, title: tr.en.title, about: tr.en.about, raw: false, mt: true });
+      } catch { /* try again next run */ }
     }
   }
 
@@ -237,11 +324,12 @@ Rules:
           let failed = '';
           for (let i = 0; i < fresh.length; i += 4) {
             const batch = fresh.slice(i, i + 4);
-            let res = null;                                    // null = no AI available -> publish the English original now, translate later
+            let res = null;
             if (key) { try { res = await translate(batch); aiErr = ''; } catch (e) { failed = aiErr = String(e.message || e).slice(0, 120); } }
+            if (!res) res = await fallbackBatch(batch, f);       // no AI key / AI down -> machine translation (Uzbek, Russian) instead of English only
             if (env.NEWS_IMAGES !== '0') await Promise.all(batch.map(async (x, j) => {      // stories without a picture: take the article's own
               const r = res ? res.get(j) : true;
-              if (r && !r.skip && !x.img) x.img = await ogImage(x.url);
+              if (r && !r.skip) { const i = await storyInfo(x.url); if (i.real) x.real = i.real; if (!x.img) x.img = i.img; }
             }));
             const wb = db.batch();
             batch.forEach((x, j) => {
@@ -251,8 +339,8 @@ Rules:
               seen.add(id);
               if (r.skip) return;
               wb.set(db.collection('news').doc(id), {
-                cat: f.cat || r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.url,
-                sample: false, auto: true, raw: !!r.raw, imp: r.imp || (r.raw ? 4 : 0), tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
+                cat: f.cat || r.cat, date: x.date, title: r.tr.en.title, about: r.tr.en.about, source: f.name, url: x.real || x.url,
+                sample: false, auto: true, raw: !!r.raw, mt: !!r.mt, imp: r.imp || (r.raw || r.mt ? 4 : 0), tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
               });
               st.added++;
             });
@@ -264,8 +352,11 @@ Rules:
         console.log(`news: ${f.name} -> ${st.ok ? 'ok' : 'FAILED'} (+${st.added})${st.error ? ' ' + st.error : ''}`);
       }
       if (env.NEWS_IMAGES !== '0') {                       // give already published stories a picture (a few per run)
-        const noimg = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => !d.data().img && !d.data().imgTried).slice(0, 12);
-        await Promise.all(noimg.map(async d => { const img = await ogImage(d.data().url || ''); await d.ref.update(img ? { img, imgTried: true } : { imgTried: true }).catch(() => {}); }));
+        const noimg = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => !d.data().img && d.data().imgTry !== 2).slice(0, 14);
+        await Promise.all(noimg.map(async d => {
+          const i = await storyInfo(d.data().url || '');
+          await d.ref.update({ imgTry: 2, ...(i.img ? { img: i.img } : {}), ...(i.real ? { url: i.real } : {}) }).catch(() => {});
+        }));
       }
       await retranslate().catch(e => { aiErr = String(e.message || e).slice(0, 120); });
       // forget very old ids, drop old automatic stories
