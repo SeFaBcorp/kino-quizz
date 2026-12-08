@@ -1,3 +1,18 @@
+## Recovery attempts are recorded (v32)
+Every "forgot password" attempt (bot and site) is now written to the Render log and shown by `/diag`, with the e-mail masked (`a***@gmail.com`): **account found / NOT FOUND**, and whether the e-mail was **handed to the e-mail service**, **FAILED** (with the reason) or **instant** (linked Telegram), plus how long it took. This tells you at once which case you are in:
+- `NOT FOUND` -> the address typed in the bot is not an account on the site (use the exact e-mail you signed up with);
+- `handed to the e-mail service` but nothing in the inbox -> look in **Spam**, and in the sender Gmail's **Sent** folder (Sent has it = the relay works and it is a delivery/Spam matter; Sent is empty = open script.google.com -> your project -> *Executions* to see the error);
+- `FAILED` -> the line says why (wrong secret, deployment not "Anyone", no permission, timeout).
+
+## Speed + self-diagnosis (v31)
+- **The bot answers at once.** In "forgot password" the bot replies immediately and sends the e-mail in the background; if the e-mail fails, a second message says so (and the team is told why). Before, the person waited in silence for the whole e-mail send.
+- **E-mail can no longer hang the bot.** Every e-mail provider call stops after 20 s (`MAIL_TIMEOUT_MS` to change).
+- **Linked chats are instant.** If this Telegram chat was connected to the account (Profile -> Telegram), the bot gives the temporary password right away, with no e-mail at all.
+- **Fewer database reads per message** (recovery state is remembered in memory when there is none; the product list for the AI is cached for 60 s).
+- **`/diag`** (only for owners/admins whose Telegram is connected) shows: server uptime, Firestore speed, whether Telegram's webhook is set and points to THIS server, how many messages wait, Telegram's last delivery error, e-mail status and last e-mail error. **`/diag mail`** also sends a test e-mail to the first owner address and tells how long it took.
+- Render log line `slow bot update: N ms` appears when a bot message takes longer than 1.5 s.
+- **If the bot does not answer at all**, open `https://api.telegram.org/bot<YOUR_TOKEN>/getWebhookInfo` in a browser (never share this link: it contains the token). `url` empty = webhook not registered; `last_error_message` says why Telegram cannot reach the server; a big `pending_update_count` = the server is down or asleep.
+
 ## Bot language + forgot-password fixes (v30)
 **Language.** The first time someone opens the bot (any entry: /start, /forgot, a "Pay in Telegram" link, the site's Connect button) it shows three buttons: **O‘zbekcha / Русский / English**. The choice is saved (Firestore `tgPrefs/{chat}`) and used for every bot message, the AI answers, the order/payment messages and the e-mails the bot sends. What the person asked for continues right after they choose. `/lang` changes it later. The old behaviour (guessing from the phone's language) is only a fallback for receipt photos sent before a language was chosen. The command menu (the `/` button) is registered in the three languages too.
 

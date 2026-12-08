@@ -38,33 +38,34 @@ const BREVO = E.BREVO_API_KEY || '', RESEND = E.RESEND_API_KEY || '';
 const GAS_URL = E.MAIL_WEBHOOK_URL || '', GAS_SECRET = E.MAIL_WEBHOOK_SECRET || '';   // Google Apps Script relay: sends from your own Gmail, no domain needed
 const SMTP_PORT = Number(E.SMTP_PORT || 465);
 const mailer = E.SMTP_HOST ? nodemailer.createTransport({
-  host: E.SMTP_HOST, port: SMTP_PORT, secure: SMTP_PORT === 465,
+  host: E.SMTP_HOST, port: SMTP_PORT, secure: SMTP_PORT === 465, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000,
   auth: { user: E.SMTP_USER, pass: (E.SMTP_PASS || '').replace(/\s+/g, '') }   // Gmail app passwords are shown with spaces
 }) : null;
 const FROM_EMAIL = E.MAIL_FROM || E.SMTP_USER || '';
 const FROM_NAME = E.MAIL_FROM_NAME || 'KinoQuiz';
 const mailOn = !!(GAS_URL && GAS_SECRET || (BREVO || RESEND) && FROM_EMAIL || mailer);
 const mailKind = GAS_URL && GAS_SECRET ? 'gmail-relay' : BREVO && FROM_EMAIL ? 'brevo' : RESEND && FROM_EMAIL ? 'resend' : mailer ? 'smtp' : 'OFF';
+const MAIL_TIMEOUT = Number(E.MAIL_TIMEOUT_MS) || 20000;   // a stuck e-mail service must not freeze the bot
 let lastMailErr = '';   // why the last e-mail failed (shown to the team in Telegram, never to customers)
 async function mail(to, subject, text) {
   if (!mailOn) { lastMailErr = 'e-mail is not configured'; return false; }
   try {
     if (mailKind === 'gmail-relay') {
-      const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain' },   // Apps Script answers with a 302; fetch follows it
+      const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', signal: AbortSignal.timeout(MAIL_TIMEOUT), headers: { 'content-type': 'text/plain' },   // Apps Script answers with a 302; fetch follows it
         body: JSON.stringify({ secret: GAS_SECRET, name: FROM_NAME, to, subject, text }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error('gmail-relay ' + r.status + ' ' + (j.error || 'reply was not JSON: in Apps Script use Deploy -> Manage deployments -> New version, Who has access: Anyone'));
     } else if (mailKind === 'brevo') {
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': BREVO, 'content-type': 'application/json', accept: 'application/json' },
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(MAIL_TIMEOUT), headers: { 'api-key': BREVO, 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ sender: { name: FROM_NAME, email: FROM_EMAIL }, to: [{ email: to }], subject, textContent: text }) });
       if (!r.ok) throw new Error('brevo ' + r.status + ' ' + (await r.text()).slice(0, 300));
     } else if (mailKind === 'resend') {
-      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + RESEND, 'content-type': 'application/json' },
+      const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(MAIL_TIMEOUT), headers: { authorization: 'Bearer ' + RESEND, 'content-type': 'application/json' },
         body: JSON.stringify({ from: `${FROM_NAME} <${FROM_EMAIL}>`, to: [to], subject, text }) });
       if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 300));
     } else await mailer.sendMail({ from: `${FROM_NAME} <${FROM_EMAIL}>`, to, subject, text });
     lastMailErr = ''; return true;
-  } catch (e) { lastMailErr = String(e.message || e).slice(0, 200); console.error('mail failed:', lastMailErr); return false; }
+  } catch (e) { lastMailErr = e.name === 'TimeoutError' ? `no answer from the e-mail service within ${MAIL_TIMEOUT / 1000} s` : String(e.message || e).slice(0, 200); console.error('mail failed:', lastMailErr); return false; }
 }
 
 /* ---------- small helpers ---------- */
@@ -260,11 +261,13 @@ app.post('/api/forgot', wrap(async (req, res) => {
   if (u && u.email && allow('fg:' + u.uid, 3, 3600e3)) {
     const d = (await db.doc('users/' + u.uid).get()).data() || {};
     const pw = tempPw(), fl = LANGS.includes(req.body.lang) ? req.body.lang : 'en';   // the site sends the language the visitor is using
-    const sent = await mail(u.email, MAILT.temp[fl].s, MAILT.temp[fl].b(d.username, u.email, pw));
+    const t1 = Date.now(), sent = await mail(u.email, MAILT.temp[fl].s, MAILT.temp[fl].b(d.username, u.email, pw));
+    note('site', id, 'found', sent ? 'e-mail handed to the e-mail service' : 'e-mail FAILED: ' + (lastMailErr || 'unknown'), Date.now() - t1);
     if (!sent) return res.status(502).json({ code: 'mail-failed', error: 'Could not send the e-mail.' });
     await auth.updateUser(u.uid, { password: pw });
     await db.doc('users/' + u.uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true });
   }
+  if (!u) note('site', id, 'NOT FOUND (no e-mail sent)', 'typed e-mail/username is not an account');
   res.json({ ok: true });   // same answer whether or not the account exists
 }));
 
@@ -636,9 +639,15 @@ const limited = id => { const now = Date.now(), a = (hits.get(id) || []).filter(
 const history = new Map();   // chatId -> last messages for AI context
 const PROVIDER = (E.AI_PROVIDER || 'anthropic').toLowerCase();   // 'anthropic' or 'openai'
 const AI_KEY = PROVIDER === 'openai' ? E.OPENAI_API_KEY : E.ANTHROPIC_API_KEY;
+let prodsCache = { at: 0, text: '' };
+async function productList() {
+  if (Date.now() - prodsCache.at < 60000) return prodsCache.text;
+  const t = (await db.collection('products').get()).docs.map(d => d.data()).map(p => `${p.name} - $${p.price} - stock ${p.stock}`).join('\n') || 'no products yet';
+  prodsCache = { at: Date.now(), text: t }; return t;
+}
 async function ai(chatId, text, lang) {
   if (!AI_KEY) return null;
-  const prods = (await db.collection('products').get()).docs.map(d => d.data()).map(p => `${p.name} - $${p.price} - stock ${p.stock}`).join('\n') || 'no products yet';
+  const prods = await productList();
   const h = history.get(chatId) || []; h.push({ role: 'user', content: text });
   const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot (it asks for their e-mail, sends a code to that e-mail, then gives a temporary password). Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
   const sys = LANG_NAME[lang] ? system + `\nThe person chose ${LANG_NAME[lang]} for this chat: always write your answer in ${LANG_NAME[lang]}, even if they write in another language.` : system;
@@ -748,42 +757,66 @@ const tx = (lang, k) => (TX[k][lang] || TX[k].en);
 // Password-recovery state lives in Firestore (tgRecovery/{chat}), so a server restart or sleep between
 // "the code was e-mailed" and "the person types it" no longer loses it (it used to be in memory only).
 const recCache = new Map();   // chatId -> { step:'email'|'code', uid, hash, exp, tries }
-async function recDel(chat) { recCache.delete(chat); await db.doc('tgRecovery/' + chat).delete().catch(() => {}); }
+const recChecked = new Set();   // chats whose state we already looked up (one server = the only writer, so 'none' stays true)
+async function recDel(chat) { recCache.delete(chat); recChecked.add(chat); await db.doc('tgRecovery/' + chat).delete().catch(() => {}); }
 async function recGet(chat) {
   let st = recCache.get(chat);
-  if (!st) {
-    try { const d = await db.doc('tgRecovery/' + chat).get(); st = d.exists ? d.data() : null; } catch (e) { console.error('tgRecovery read:', e.message); }
+  if (!st && !recChecked.has(chat)) {
+    try { const d = await db.doc('tgRecovery/' + chat).get(); st = d.exists ? d.data() : null; recChecked.add(chat); } catch (e) { console.error('tgRecovery read:', e.message); }
     if (st) recCache.set(chat, st);
+    if (recChecked.size > 5000) recChecked.clear();
   }
   if (st && st.exp < Date.now()) { await recDel(chat); return null; }
   return st || null;
 }
 async function recSet(chat, st) {
-  recCache.set(chat, st); if (recCache.size > 2000) recCache.clear();
+  recCache.set(chat, st); recChecked.add(chat); if (recCache.size > 2000) recCache.clear();
   await db.doc('tgRecovery/' + chat).set(st).catch(e => console.error('tgRecovery write:', e.message));
 }
 const tempMessage = (lang, u, d, pw) => { const T = TEMPT[lang] || TEMPT.en; return `🔑 <b>${T.h}</b>\n${T.login}: <code>${esc(u.email)}</code>${d.username ? `  ${T.or}  <code>${esc(d.username)}</code>` : ''}\n${T.pw}: <code>${esc(pw)}</code>\n${T.note}`; };
 
+const recent = [];   // the last password-recovery attempts: what really happened (shown by /diag, also in the Render log)
+const maskEmail = e => { const x = String(e || ''), i = x.indexOf('@'); return i > 0 ? x[0] + '***' + x.slice(i) : x.slice(0, 1) + '***'; };
+function note(who, email, account, result, ms) {
+  recent.unshift({ at: Date.now(), who, email: maskEmail(email), account, result, ms }); if (recent.length > 8) recent.length = 8;
+  console.log(`recovery: ${who} ${maskEmail(email)} | account: ${account} | ${result}${ms != null ? ' | ' + ms + ' ms' : ''}`);
+}
+const alertTeam = async text => { for (const c of await supportChats()) await say(c, text); };
 async function recoveryEmail(chat, text, lang, from) {
   const email = lower(text);
   if (!isEmail(email)) return say(chat, tx(lang, 'badEmail'));
   if (!allow('botfg:' + email, 3, 3600e3) || !allow('botfg:' + chat, 6, 3600e3)) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
-  const u = await findUser(email), d = u ? ((await db.doc('users/' + u.uid).get()).data() || {}) : {};
-  const linkedHere = !!u && (await chatOf(u.uid)) === chat;   // this chat was connected to the account from inside the site
-  if (!u && !mailOn) { await recDel(chat); return say(chat, tx(lang, 'noMail')); }
-  let code = null, sent = false;
-  if (u && mailOn) { code = String(crypto.randomInt(100000, 1000000)); sent = await mail(u.email, MAILT.code[lang].s, MAILT.code[lang].b(code)); }
-  if (u && !sent) {
-    // The e-mail did NOT go out. Before, the bot still said "I sent a code" and the person waited for nothing.
-    refund('botfg:' + email); refund('botfg:' + chat);
-    await recDel(chat);
-    if (linkedHere) return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid)));   // the linked Telegram chat is proof enough
-    for (const c of await supportChats()) await say(c, `🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): ${mailOn ? 'the e-mail could not be sent — ' + esc(lastMailErr || 'unknown error') : 'e-mail is not configured'}. Check the Render logs and the e-mail settings.`);
-    return say(chat, tx(lang, mailOn ? 'mailFail' : 'noMail'));
+  const u = await findUser(email);
+  if (!u) {   // same answer and same speed whether or not the e-mail exists (no account guessing)
+    note('bot', email, 'NOT FOUND (no e-mail sent)', 'typed address is not an account on the site');
+    if (!mailOn) { await recDel(chat); return say(chat, tx(lang, 'noMail')); }
+    await recSet(chat, { step: 'code', uid: null, hash: null, exp: Date.now() + 600000, tries: 0 });
+    return say(chat, tx(lang, 'codeSent'));
   }
-  // Same reply whether or not the e-mail exists (no account guessing).
-  await recSet(chat, { step: 'code', uid: sent ? u.uid : null, hash: sent ? sha(code) : null, exp: Date.now() + 600000, tries: 0 });
-  return say(chat, tx(lang, 'codeSent'));
+  const [prof, linked] = await Promise.all([db.doc('users/' + u.uid).get(), chatOf(u.uid)]);
+  const d = prof.data() || {};
+  // This Telegram chat was connected to the account from inside the site: that is proof enough, no e-mail needed (instant).
+  if (linked === chat) { note('bot', email, 'found', 'instant: this Telegram chat is linked to the account'); await recDel(chat); return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid))); }
+  if (!mailOn) {
+    note('bot', email, 'found', 'e-mail is not configured on the server');
+    await recDel(chat);
+    alertTeam(`🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): e-mail is not configured.`).catch(() => {});
+    return say(chat, tx(lang, 'noMail'));
+  }
+  const code = String(crypto.randomInt(100000, 1000000)), hash = sha(code);
+  await recSet(chat, { step: 'code', uid: u.uid, hash, exp: Date.now() + 600000, tries: 0 });
+  const reply = await say(chat, tx(lang, 'codeSent'));   // answer immediately; the e-mail goes out in the background
+  const t1 = Date.now();
+  mail(u.email, MAILT.code[lang].s, MAILT.code[lang].b(code)).then(async ok => {
+    note('bot', email, 'found', ok ? 'e-mail handed to the e-mail service (if it is not in the inbox, check Spam and the sender Gmail Sent folder)' : 'e-mail FAILED: ' + (lastMailErr || 'unknown'), Date.now() - t1);
+    if (ok) return;
+    // The e-mail did NOT go out: say so (the person must not wait for nothing), free their tries, tell the team why.
+    refund('botfg:' + email); refund('botfg:' + chat);
+    const st = await recGet(chat); if (st && st.hash === hash) await recDel(chat);
+    await say(chat, tx(lang, 'mailFail'));
+    await alertTeam(`🆘 Password help for ${esc(email)} from Telegram @${esc(from)} (chat ${chat}): the e-mail could not be sent — ${esc(lastMailErr || 'unknown error')}. Send /diag mail to the bot to test it.`);
+  }).catch(e => console.error('recovery mail:', e.message));
+  return reply;
 }
 async function recoveryCode(chat, text, lang) {
   const st = await recGet(chat);
@@ -831,6 +864,27 @@ async function handleLangPick(cb, lang, payload) {
   return handleText(chat, next, cb.from?.username || '', lang);
 }
 
+// /diag (owners/admins whose Telegram is connected): shows what is really wrong. /diag mail also sends a test e-mail to the first owner.
+async function diag(chat, withMail) {
+  const t0 = Date.now(); await db.doc('tgPrefs/ping').get().catch(() => {}); const fsMs = Date.now() - t0;
+  const w = ((await tg('getWebhookInfo', {}).catch(() => null)) || {}).result || {};
+  const mine = PUBLIC ? `${PUBLIC}/telegram/${E.WEBHOOK_SECRET}` : '';
+  const lines = [
+    '🩺 <b>KinoQuiz diagnostics</b>',
+    `Server: up ${Math.round(process.uptime() / 60)} min · Node ${process.version}`,
+    `Firestore read: ${fsMs} ms`,
+    `Webhook: ${!w.url ? '<b>NOT SET</b> (Telegram cannot reach the server)' : w.url === mine ? 'set, points to this server' : '<b>points to ANOTHER address</b> (an old/second server?)'} · waiting messages: ${w.pending_update_count ?? '?'}` + (w.last_error_message ? `\nLast Telegram error: ${esc(w.last_error_message)} (${new Date((w.last_error_date || 0) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC)` : ''),
+    `E-mail: ${mailKind}${lastMailErr ? ' · last error: ' + esc(lastMailErr) : ''}`,
+    `AI: ${AI_KEY ? 'on' : 'off'}`
+  ];
+  if (withMail) { const t = Date.now(), ok = await mail(OWNERS[0], 'KinoQuiz mail test', 'If you can read this, e-mail sending works.'); lines.push(`Test e-mail to ${esc(OWNERS[0])}: ${ok ? 'SENT' : 'FAILED — ' + esc(lastMailErr)} (${Date.now() - t} ms)`); }
+  else lines.push('Send <code>/diag mail</code> to test e-mail sending.');
+  lines.push('', '<b>Recent password-recovery attempts</b> (since the server started):');
+  if (!recent.length) lines.push('none yet');
+  for (const r of recent) lines.push(`• ${new Date(r.at).toISOString().slice(11, 16)} UTC · ${r.who} · ${esc(r.email)} · account ${esc(r.account)} · ${esc(r.result)}${r.ms != null ? ' (' + r.ms + ' ms)' : ''}`);
+  return say(chat, lines.join('\n'));
+}
+
 async function handleText(chat, text, from, lang) {
   if (PAY_RE.test(text)) {                                      // "Pay in Telegram" link from the site
     if (limited(chat)) return;
@@ -844,6 +898,7 @@ async function handleText(chat, text, from, lang) {
   if (lk) return linkAccount(chat, from, lang, lk[1] || lk[2]);
   const cmd = (text.match(/^\/(\w+)(?:@\w+)?(?:\s+(.*))?$/s) || [])[1]?.toLowerCase();
   const arg = (text.match(/^\/\w+(?:@\w+)?\s+(.*)$/s) || [])[1] || '';
+  if (cmd === 'diag' && (await adminChats()).includes(chat)) return diag(chat, /^mail$/i.test(arg.trim()));
   if (cmd === 'link') return say(chat, tx(lang, 'linkUsage'));
   if (cmd === 'cancel') { await recDel(chat); return say(chat, tx(lang, 'cancel')); }
   if (cmd === 'lang' || cmd === 'language') return askLang(chat, '/lang');
@@ -901,12 +956,13 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
   }
   if (!m || m.chat?.type !== 'private') return;
   if (!m.text) return (m.photo || m.document) ? handleReceipt(m).catch(e => console.error(e)) : undefined;
-  const chat = m.chat.id, text = m.text.trim(), from = m.from?.username || '';
+  const chat = m.chat.id, text = m.text.trim(), from = m.from?.username || '', t0 = Date.now();
   try {
     const lang = await savedLang(chat);
     if (!lang) { if (limited(chat)) return; return await askLang(chat, text); }   // first contact: the person picks Uzbek / Russian / English
     return await handleText(chat, text, from, lang);
   } catch (e) { console.error(e); }
+  finally { const ms = Date.now() - t0; if (ms > 1500) console.log(`slow bot update: ${ms} ms (chat ${chat}, ${text.slice(0, 12).replace(/[\w.-]+@[\w.-]+/, '<email>')})`); }
 });
 
 /* ---------- automatic setup on every start ---------- */
