@@ -75,6 +75,41 @@ function parseFeed(xml) {
   return out;
 }
 
+
+/* ---------- article pictures ---------- */
+// Many feeds (all Google News based ones) carry no picture, so the story page's own og:image is used.
+function decodeGoogleNews(u) {                         // old-style Google News links hold the real URL inside the id
+  try {
+    const id = new URL(u).pathname.split('/').pop();
+    const buf = Buffer.from(id.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('latin1');
+    const m = /https?:\/\/[\x21-\x7e]+/.exec(buf);
+    return m ? m[0].replace(/[^\x21-\x7e].*$/, '') : '';
+  } catch { return ''; }
+}
+async function ogImage(url) {
+  try {
+    if (/news\.google\.com/.test(url)) { url = decodeGoogleNews(url); if (!url) return ''; }
+    const r = await fetch(url, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; KinoQuizBot/1.0; +link-preview)', accept: 'text/html,*/*;q=0.5' },
+      signal: AbortSignal.timeout(8000), redirect: 'follow',
+    });
+    if (!r.ok) return '';
+    const html = (await r.text()).slice(0, 400000);
+    const metas = html.match(/<meta\b[^>]*>/gi) || [];
+    for (const key of ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) {
+      for (const m of metas) {
+        if (!new RegExp('(?:property|name)=["\']' + key + '["\']', 'i').test(m)) continue;
+        const c = /content=["']([^"']+)["']/i.exec(m);
+        if (!c) continue;
+        let u = decodeEntities(c[1]).trim();
+        try { u = new URL(u, r.url).href; } catch { continue; }
+        if (/^https:\/\//i.test(u) && u.length < 500) return u;
+      }
+    }
+  } catch { /* no picture */ }
+  return '';
+}
+
 export function setupNews({ app, db, needUser, wrap, allow, provider, key, model, openaiModel, env }) {
   let FEEDS = DEFAULT_FEEDS;
   if (env.NEWS_FEEDS) {
@@ -204,6 +239,10 @@ Rules:
             const batch = fresh.slice(i, i + 4);
             let res = null;                                    // null = no AI available -> publish the English original now, translate later
             if (key) { try { res = await translate(batch); aiErr = ''; } catch (e) { failed = aiErr = String(e.message || e).slice(0, 120); } }
+            if (env.NEWS_IMAGES !== '0') await Promise.all(batch.map(async (x, j) => {      // stories without a picture: take the article's own
+              const r = res ? res.get(j) : true;
+              if (r && !r.skip && !x.img) x.img = await ogImage(x.url);
+            }));
             const wb = db.batch();
             batch.forEach((x, j) => {
               const id = idOf(x.url);
@@ -223,6 +262,10 @@ Rules:
           if (failed) st.error = failed;
         } catch (e) { st.error = String(e.message || e).slice(0, 90); }
         console.log(`news: ${f.name} -> ${st.ok ? 'ok' : 'FAILED'} (+${st.added})${st.error ? ' ' + st.error : ''}`);
+      }
+      if (env.NEWS_IMAGES !== '0') {                       // give already published stories a picture (a few per run)
+        const noimg = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => !d.data().img && !d.data().imgTried).slice(0, 12);
+        await Promise.all(noimg.map(async d => { const img = await ogImage(d.data().url || ''); await d.ref.update(img ? { img, imgTried: true } : { imgTried: true }).catch(() => {}); }));
       }
       await retranslate().catch(e => { aiErr = String(e.message || e).slice(0, 120); });
       // forget very old ids, drop old automatic stories
