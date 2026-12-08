@@ -1108,6 +1108,14 @@ html[data-preset="ragnarok"]{--font-display:'Audiowide',ui-rounded,system-ui,san
 #scene .sc-slash{position:absolute;inset:0;width:100%;height:100%}
 #scene .sc-slash path{stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;filter:drop-shadow(0 0 8px #ff2a3a);stroke-dasharray:1400;stroke-dashoffset:1400;animation:sc-slash 5.5s ease-out infinite}
 @keyframes sc-slash{0%,70%{stroke-dashoffset:1400;opacity:0}72%{opacity:1}80%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+/* ---- lite mode: phones/tablets/low-power devices (set by JS as html[data-lite]) ---- */
+html[data-lite] .aurora{display:none!important}
+html[data-lite][data-fx] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-lite] #scene *{filter:none!important;box-shadow:none!important;mix-blend-mode:normal!important;will-change:auto!important}
+html[data-lite] #scene .spin,html[data-lite] #scene .spin-r,html[data-lite] #scene .pulse,html[data-lite] #scene .sc-stage,html[data-lite] #scene .sc-art,html[data-lite] #scene .sc-lava,html[data-lite] #scene .sc-saber,html[data-lite] #scene .sc-beam{animation:none!important}
+html[data-lite] #scene .sc-slash,html[data-lite] #scene .sc-arcs,html[data-lite] #scene .sc-rock,html[data-lite] #scene .sc-ring{display:none!important}
+html[data-lite] #scene .sc-flash{animation-duration:9s}
+html.fx-hidden #scene *{animation-play-state:paused!important}
 #scene .sc-x{position:absolute;inset:0;width:100%;height:100%}
 #scene .sc-ship{position:absolute;left:-30vmin;top:12vh;width:min(46vmin,420px);animation:sc-cruise 70s linear infinite}
 @keyframes sc-cruise{0%{transform:translateX(0)}100%{transform:translateX(calc(100vw + 70vmin))}}
@@ -1773,14 +1781,19 @@ function kqWm(){
   if((e.ctrlKey||e.metaKey)&&/^[ps]$/i.test(k)&&!/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||''))e.preventDefault()}
  document.addEventListener('keydown',shot);document.addEventListener('keyup',shot);
 })();
+var KQ_LITE_LAST=null;
+function kqLite(){var w=window.innerWidth,co=false,lo=false;try{co=matchMedia('(pointer:coarse)').matches}catch(e){}try{lo=!!(navigator.deviceMemory&&navigator.deviceMemory<=2)}catch(e){}return w<=900||co||lo}
+(function(){var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){var l=kqLite();if(KQ_LITE_LAST!==null&&l!==KQ_LITE_LAST&&typeof renderScene==='function')renderScene();KQ_LITE_LAST=l},250)});KQ_LITE_LAST=kqLite();document.addEventListener('visibilitychange',function(){document.documentElement.classList.toggle('fx-hidden',document.hidden)})})();
 function renderScene(){
  var el=document.getElementById('scene');if(!el)return;
  var pk=document.documentElement.getAttribute('data-preset'),c=SCENES[pk],on=S.theme&&S.theme.fx!==false;
  if(!c||!on){el.innerHTML='';document.documentElement.removeAttribute('data-fx');return}
  document.documentElement.setAttribute('data-fx','on');
- var small=window.innerWidth<700,n=Math.round(c.n*(small?.5:1)),r=scRand(3),ps='',i;
+ var lite=kqLite(),n=Math.round(c.n*(lite?.4:1)),r=scRand(3),ps='',i;
+ if(lite)document.documentElement.setAttribute('data-lite','');else document.documentElement.removeAttribute('data-lite');
  for(i=0;i<n;i++){var kind=c.pk,k='sc-'+(kind==='rain'?'rain':kind),sz=kind==='rain'?(1+r()*1.6):(2+r()*(kind==='fall'?3.5:4)),dur=(kind==='rain'?1.1+r()*.9:kind==='twinkle'?3+r()*5:9+r()*14).toFixed(1);
   ps+='<span class="sc-p'+(kind==='rain'?' rain':'')+'" style="--x:'+(r()*100).toFixed(1)+'%;--s:'+sz.toFixed(1)+'px;--d:'+dur+'s;--t:-'+(r()*14).toFixed(1)+'s;--dx:'+((r()-.5)*80).toFixed(0)+'px;--pc:'+c.p+';--k:'+k+';'+(kind==='twinkle'?'top:'+(r()*85).toFixed(1)+'%;':'top:0;')+'"></span>'}
+ if(pk==='doomsday'&&lite){el.innerHTML='<div class="sc-bg" style="background-image:url(themes/doomsday-sm.jpg)"></div><div class="sc-glow" style="background:'+c.glow+';opacity:.4"></div>'+scExtra(pk)+ps;return}
  if(pk==='doomsday'){el.innerHTML='<iframe class="sc-doomsday-frame" src="themes/doomsday-collision.html" title="Doomsday collision animation" aria-hidden="true" tabindex="-1"></iframe>';return}
  if(c.bg){var big=window.innerWidth>900;el.innerHTML='<div class="sc-bg">'+scClash('themes/'+c.bg+(big?'.gif':'-sm.gif'))+'</div><div class="sc-glow" style="background:'+c.glow+';opacity:.35"></div>'+scExtra(pk)+ps;scFit();return}
  el.innerHTML='<div class="sc-glow" style="background:'+c.glow+'"></div>'+scEmblem(c.emblem,c).replace('<svg class="sc-emblem"',c.emblem==='web'?'<svg class="sc-emblem left"':'<svg class="sc-emblem"')+scCity(c.city,c.cc,c.ce)+scExtra(pk)+(c.art||[]).map(function(x){return '<img class="'+x.c+'" src="themes/'+x.s+(x.s==='rings'?'.jpg':'.png')+'" alt="" decoding="async">'}).join('')+ps;
