@@ -111,6 +111,103 @@ async function adminChats() {
 const SUPPORT_GROUP = String(E.SUPPORT_GROUP_ID || '').trim();
 const HUMAN_MIN = Math.max(1, Number(E.HUMAN_MODE_MIN) || 30);   // minutes the AI stays quiet after a team member answers
 async function supportChats() { return SUPPORT_GROUP ? [SUPPORT_GROUP] : adminChats(); }
+
+/* ---------- notifications: updates and alerts reach people through the bot (@KinoQuizofficial_bot), never by e-mail ---------- */
+const SITE = (E.SITE_ORIGIN || PUBLIC || '').replace(/\/+$/, '');
+const NT = {
+  friendReq: { en: n => '👥 <b>' + n + '</b> sent you a friend request on KinoQuiz. Open <b>Friends</b> on the site to accept.', ru: n => '👥 <b>' + n + '</b> отправил(а) вам запрос в друзья на KinoQuiz. Откройте «Друзья» на сайте, чтобы принять.', uz: n => '👥 <b>' + n + '</b> sizga KinoQuiz’da do‘stlik so‘rovini yubordi. Qabul qilish uchun saytda <b>Do‘stlar</b> bo‘limini oching.' },
+  friendOk: { en: n => '✅ <b>' + n + '</b> and you are now friends on KinoQuiz.', ru: n => '✅ Теперь вы с <b>' + n + '</b> друзья на KinoQuiz.', uz: n => '✅ Endi siz <b>' + n + '</b> bilan KinoQuiz’da do‘stsiz.' },
+  invite: { en: (n, code) => '🎮 <b>' + n + '</b> invited you to play on KinoQuiz!\nRoom code: <code>' + code + '</code>\nOpen the site → Play with friends → enter the code.', ru: (n, code) => '🎮 <b>' + n + '</b> приглашает вас играть в KinoQuiz!\nКод комнаты: <code>' + code + '</code>\nОткройте сайт → Играть с друзьями → введите код.', uz: (n, code) => '🎮 <b>' + n + '</b> sizni KinoQuiz’da o‘ynashga taklif qildi!\nXona kodi: <code>' + code + '</code>\nSaytni oching → Do‘stlar bilan o‘ynash → kodni kiriting.' },
+  stopHint: { en: '🔕 /stop turns these messages off', ru: '🔕 /stop — отключить эти сообщения', uz: '🔕 /stop — bu xabarlarni o‘chirish' },
+};
+async function chatWants(chat) { try { const s = await db.doc('tgPrefs/' + chat).get(); return !(s.exists && s.data().notify === false); } catch { return true; } }
+// Personal notification for one account. Silent when the person has not connected Telegram or switched notifications off.
+async function notifyUid(uid, make) {
+  try {
+    const chat = await chatOf(uid); if (!chat || !(await chatWants(chat))) return false;
+    const lang = (await savedLang(chat)) || 'en';
+    const r = await say(chat, make(lang)); return !!(r && r.ok);
+  } catch (e) { console.error('notify failed:', e.message); return false; }
+}
+async function subscribers() {
+  const snap = await db.collection('tgPrefs').get();
+  return snap.docs.filter(d => /^\d+$/.test(d.id) && d.data().notify !== false).map(d => ({ chat: d.id, lang: ['uz', 'ru', 'en'].includes(d.data().lang) ? d.data().lang : 'en' }));
+}
+// Sends make(lang) to every subscriber, paced for Telegram's limits; a chat that blocked the bot is switched off.
+async function broadcast(make) {
+  const subs = await subscribers(); let sent = 0;
+  for (const s of subs) {
+    const r = await say(s.chat, make(s.lang));
+    if (r && r.ok) sent++; else if (r && r.error_code === 403) db.doc('tgPrefs/' + s.chat).set({ notify: false }, { merge: true }).catch(() => {});
+    await new Promise(ok => setTimeout(ok, 60));
+  }
+  return { sent, total: subs.length };
+}
+async function broadcastNews(list) {
+  if (E.NEWS_PUSH === '0') return;
+  const max = Math.max(1, Number(E.NEWS_PUSH_MAX) || 2);
+  for (const s of [...list].sort((a, b) => (b.imp || 0) - (a.imp || 0)).slice(0, max)) {
+    const r = await broadcast(lang => { const t = (s.tr && (s.tr[lang] || s.tr.en)) || {}; return '📰 <b>' + esc(t.title || '') + '</b>\n' + esc(t.about || '') + '\n\n<a href="' + esc(s.url) + '">' + esc(s.source) + '</a>' + (SITE ? ' · ' + SITE + '/#news' : '') + '\n' + NT.stopHint[lang]; });
+    console.log('news push:', s.id, r.sent + '/' + r.total);
+  }
+}
+// "/announce" (owners/admins): preview first, then one tap sends it to every subscriber. Optional per-language text: "uz: ... ru: ... en: ...".
+const pendingAnn = new Map();
+function parseAnnounce(body) {
+  const re = /(?:^|\n)\s*(uz|ru|en)\s*:\s*/gi, idx = []; let m;
+  while ((m = re.exec(body))) idx.push({ lang: m[1].toLowerCase(), start: m.index, end: re.lastIndex });
+  if (!idx.length) return { all: body.trim() };
+  const parts = {}; idx.forEach((x, i) => { parts[x.lang] = body.slice(x.end, i + 1 < idx.length ? idx[i + 1].start : undefined).trim(); });
+  return parts;
+}
+const annText = (parts, lang) => parts[lang] || parts.en || parts.ru || parts.uz || parts.all || '';
+async function startAnnounce(chat, body) {
+  const parts = parseAnnounce(String(body || '').slice(0, 3000));
+  if (!annText(parts, 'en')) return say(chat, 'Usage: /announce your update text\nOr per language:\n/announce uz: ... \nru: ... \nen: ...');
+  const id = crypto.randomBytes(4).toString('hex'); pendingAnn.set(id, { parts, exp: Date.now() + 15 * 60e3, chat });
+  if (pendingAnn.size > 50) pendingAnn.clear();
+  const n = (await subscribers()).length;
+  return say(chat, '📢 <b>Preview</b> (' + n + ' subscribers):\n\n' + esc(annText(parts, 'en')), { reply_markup: { inline_keyboard: [[{ text: '✅ Send to ' + n, callback_data: 'ann:go:' + id }, { text: '✖ Cancel', callback_data: 'ann:no:' + id }]] } });
+}
+async function handleAnnounceCb(cb, act, id, reply) {
+  const chat = cb.message?.chat?.id, inGroup = SUPPORT_GROUP && String(chat) === SUPPORT_GROUP;
+  if (!inGroup && !(await adminChats()).includes(chat)) return reply('Not allowed', true);
+  const p = pendingAnn.get(id); pendingAnn.delete(id);
+  await tg('editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  if (!p || p.exp < Date.now()) return reply('Expired, send /announce again', true);
+  if (act !== 'go') return reply('Cancelled');
+  await reply('Sending…');
+  const r = await broadcast(lang => '📢 ' + esc(annText(p.parts, lang)) + '\n\n' + NT.stopHint[lang]);
+  return say(chat, '✅ Announcement sent to ' + r.sent + ' of ' + r.total + ' chats.');
+}
+
+// Built-in answers used only when the AI service cannot be reached, so a customer never waits for a person.
+const FAQ = {
+  pass: { re: /parol|парол|password|forgot|reset|tikla|восстан|войти|kira olm|login/i,
+    en: 'To recover your password send /forgot here and enter your username or e-mail. A temporary password is sent only if this Telegram chat is linked to that account. Otherwise use a one-time recovery code on the site (Forgot Password).',
+    ru: 'Чтобы восстановить пароль, отправьте сюда /forgot и введите логин или e-mail. Временный пароль приходит, только если этот Telegram привязан к аккаунту. Иначе используйте одноразовый код восстановления на сайте («Забыли пароль»).',
+    uz: 'Parolni tiklash uchun shu yerga /forgot yuboring va login yoki e-mailni kiriting. Vaqtinchalik parol faqat bu Telegram hisobga ulangan bo‘lsa yuboriladi. Aks holda saytdagi “Parolni unutdim” bo‘limida bir martalik tiklash kodidan foydalaning.' },
+  pay: { re: /to.?lov|оплат|pay|buy|sotib|купи|заказ|buyurtma|order|karta|card|чек|chek|receipt|store|do.?kon|магазин|shop/i,
+    en: 'How to buy: open the Store page on the site, add products to the cart, check out, then open the “Pay in Telegram” link. Transfer the total by card and send a photo of the receipt here. After the receipt is checked, I will message you here with the result.',
+    ru: 'Как купить: откройте «Магазин» на сайте, добавьте товары в корзину, оформите заказ и откройте ссылку «Оплатить в Telegram». Переведите сумму на карту и пришлите сюда фото чека. После проверки чека я напишу вам результат здесь.',
+    uz: 'Qanday sotib olinadi: saytdagi “Do‘kon” sahifasida mahsulotni savatga qo‘shing, buyurtma bering va “Telegramda to‘lash” havolasini oching. Summani kartaga o‘tkazib, chek rasmini shu yerga yuboring. Chek tekshirilgach, natijani shu yerda yozaman.' },
+  quiz: { re: /./,
+    en: 'KinoQuiz has movie quizzes with 6 rounds (warm-up, pictures, music, actors, find the character and object, quotes), live play with friends, and movie news. A 7th round is coming soon. Ask me anything about it, or send /help for commands. (My smart answers are catching their breath for a moment, please try again shortly.)',
+    ru: 'В KinoQuiz есть киновикторины из 6 раундов (разминка, картинки, музыка, актёры, персонаж и предмет, цитаты), игра с друзьями онлайн и новости кино. Скоро появится 7-й раунд. Спрашивайте, или отправьте /help. (Мои умные ответы на минуту недоступны, попробуйте чуть позже.)',
+    uz: 'KinoQuiz’da 6 bosqichli kino viktorinalar (qizish, rasmlar, musiqa, aktyorlar, qahramon va narsa, iqtiboslar), do‘stlar bilan jonli o‘yin va kino yangiliklari bor. Tez orada 7-bosqich qo‘shiladi. Savol bering yoki /help yuboring. (Aqlli javoblarim hozir bir ozga mavjud emas, birozdan keyin urinib ko‘ring.)' },
+};
+const faqAnswer = (lang, text) => { const hit = ['pass', 'pay'].find(k => FAQ[k].re.test(text)) || 'quiz'; return FAQ[hit][lang] || FAQ[hit].en; };
+
+// What the AI may tell this person about their own orders (read from the database, never guessed).
+async function ordersContext(chat) {
+  const found = new Map();
+  for (const d of (await db.collection('orders').where('chatId', '==', chat).get()).docs) found.set(d.id, d);
+  for (const l of (await db.collection('tgLinks').where('chatId', '==', chat).get()).docs)
+    for (const d of (await db.collection('orders').where('uid', '==', l.id).get()).docs) found.set(d.id, d);
+  const PAY = { unpaid: 'waiting for payment', review: 'receipt received, being checked', paid: 'paid and confirmed', rejected: 'payment could not be confirmed, a clearer receipt is needed' };
+  return [...found.values()].sort((a, b) => b.data().createdAt - a.data().createdAt).slice(0, 3)
+    .map(d => { const o = d.data(); return 'Order ' + o.code + ': ' + o.lines + '; total $' + Number(o.total).toFixed(2) + '; payment: ' + (PAY[o.pay] || o.pay) + '; status: ' + o.status; }).join('\n');
+}
 async function claimUsername(name, uid) {
   const ref = db.doc('usernames/' + name.toLowerCase());
   try { await ref.create({ uid }); return true; }
@@ -435,10 +532,13 @@ app.post('/api/friends/add', needUser, wrap(async (req, res) => {
   if (inc.includes(fid)) {
     if (!(await addBoth(me, fid))) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
     await db.doc('friendReq/' + me).set({ from: inc.filter(x => x !== fid) });
-    return res.json({ ok: true, state: 'friends' });
+    res.json({ ok: true, state: 'friends' });
+    db.doc('users/' + me).get().then(s => notifyUid(fid, l => NT.friendOk[l](esc((s.data() || {}).username || 'Player')))).catch(() => {});
+    return;
   }
   await db.doc('friendReq/' + fid).set({ from: FV.arrayUnion(me) }, { merge: true });
   res.json({ ok: true, state: 'sent' });
+  db.doc('users/' + me).get().then(s => notifyUid(fid, l => NT.friendReq[l](esc((s.data() || {}).username || 'Player')))).catch(() => {});
 }));
 app.get('/api/friends/requests', needUser, wrap(async (req, res) => {
   const from = ((await db.doc('friendReq/' + req.user.uid).get()).data() || {}).from || [];
@@ -452,6 +552,7 @@ app.post('/api/friends/respond', needUser, wrap(async (req, res) => {
   if (req.body.accept === true && !(await addBoth(me, fid))) return res.status(400).json({ code: 'too-many', error: 'Friend list is full' });
   await ref.set({ from: from.filter(x => x !== fid) });
   res.json({ ok: true });
+  if (req.body.accept === true) db.doc('users/' + me).get().then(s => notifyUid(fid, l => NT.friendOk[l](esc((s.data() || {}).username || 'Player')))).catch(() => {});
 }));
 app.post('/api/friends/remove', needUser, wrap(async (req, res) => {
   const fid = await uidOfName(req.body.username); if (!fid) return res.json({ ok: true });
@@ -474,6 +575,7 @@ app.post('/api/rooms/invite', needUser, wrap(async (req, res) => {
   if (!fid || fid === req.user.uid) return res.status(404).json({ code: 'no-user', error: 'Player not found' });
   await db.doc('inbox/' + fid).set({ code, from: room.data().hostName || 'Player', game, t: Date.now() });
   res.json({ ok: true });
+  notifyUid(fid, l => NT.invite[l](esc(room.data().hostName || 'Player'), code));
 }));
 
 /* ---------- private messages between approved friends only (the server checks the friendship on every send) ---------- */
@@ -540,7 +642,6 @@ app.post('/api/admins', needUser, needOwner, wrap(async (req, res) => {
     : 'KinoQuiz: you are now an admin. Sign in with your usual password.';
   let sent = 'none';
   if (chat) { await say(chat, created ? `🔐 <b>You are now a KinoQuiz admin</b>\nLogin: <code>${esc(email)}</code>\nTemporary password: <code>${pw}</code>\nChange it right after you sign in.` : '🔐 <b>You are now a KinoQuiz admin.</b> Sign in with your usual password.'); sent = 'telegram'; }
-  else if (await mail(email, 'KinoQuiz admin access', text)) sent = 'email';
   // Nobody could be messaged: show the temporary password ONCE to the owner who is adding them.
   res.json({ ok: true, sent, created, tempPassword: sent === 'none' && created ? pw : undefined });
 }));
@@ -569,8 +670,6 @@ app.post('/api/order-created', needUser, wrap(async (req, res) => {
   const buyerChat = await chatOf(o.uid);
   const thanks = `✅ Thank you! Your KinoQuiz order was received.\n${o.lines}\nTotal: $${Number(o.total).toFixed(2)}`;
   if (buyerChat) await say(buyerChat, esc(thanks));
-  const buyer = await auth.getUser(o.uid).catch(() => null);
-  if (buyer?.email) await mail(buyer.email, 'Your KinoQuiz order', thanks);
   res.json({ ok: true });
 }));
 
@@ -637,7 +736,6 @@ app.post('/api/place-order', needUser, wrap(async (req, res) => {
     if (buyerChat) { await db.doc('orders/' + id).update({ chatId: buyerChat }); await say(buyerChat, payInstructions((await savedLang(buyerChat)) || lang, order)); }
     const note = `🛍 <b>New order ${code}</b>\n${esc(name)} · ${esc(contact)}${buyer?.email ? '\n' + esc(buyer.email) : ''}\n${esc(order.lines)}\nTotal: <b>${esc(money(order))}</b>\n⏳ Waiting for payment` + (buyerChat ? '' : '\n(the customer has not connected Telegram yet, they will pay via the link on the site)');
     for (const c of await supportChats()) await say(c, note);
-    if (buyer?.email) await mail(buyer.email, `Your KinoQuiz order ${code}`, `Thank you! We received your order ${code}:\n${order.lines}\nTotal: ${money(order)}\n\n` + (payUrl ? `Pay and send the receipt in Telegram: ${payUrl}\n` : '') + `\n— KinoQuiz`);
   } catch (e) { console.error('order notify failed:', e.message); }
 }));
 
@@ -668,6 +766,7 @@ async function handleCallback(cb) {
   if (String(cb.data || '').startsWith('lang:')) { const [, l, ...rest] = String(cb.data).split(':'); return handleLangPick(cb, l, rest.join(':')); }
   const chat = cb.message?.chat?.id, [ns, act, oid] = String(cb.data || '').split(':');
   const reply = (text, alert) => tg('answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: !!alert }).catch(() => {});
+  if (ns === 'ann') return handleAnnounceCb(cb, act, oid, reply);
   if (ns !== 'pay' || !oid || !['ok', 'no'].includes(act)) return reply('?');
   const inGroup = SUPPORT_GROUP && String(chat) === SUPPORT_GROUP;
   if (!inGroup && !(await adminChats()).includes(chat)) return reply('Not allowed', true);
@@ -698,15 +797,15 @@ async function productList() {
 }
 async function ai(chatId, text, lang) {
   if (!AI_KEY) return null;
-  const prods = await productList();
-  const h = history.get(chatId) || []; h.push({ role: 'user', content: text });
-  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nPassword help: tell people to send /forgot to this bot. A temporary password is sent here only when this Telegram chat is already linked to the KinoQuiz account. Otherwise they must use a one-time recovery code on the website or request administrator review. Never claim an email was sent. Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. Answer with exactly [[HANDOFF]] and nothing else ONLY when the person asks for a human, wants the status of a specific order or payment, asks for a refund, or has a complaint or a problem you cannot solve from the information above.`;
+  const [prods, orders] = await Promise.all([productList(), ordersContext(chatId).catch(() => '')]);
+  const h = [...(history.get(chatId) || [])]; h.push({ role: 'user', content: text });
+  const system = `You are the support assistant of KinoQuiz (movie quizzes + a small store). Reply in the user's language (Uzbek, Russian or English), briefly and politely. Store products:\n${prods}\nThis person's orders (live data from the database; use it to answer order and payment questions):\n${orders || 'no orders found for this chat'}\nPassword help: tell people to send /forgot to this bot. A temporary password is sent here only when this Telegram chat is already linked to the KinoQuiz account. Otherwise they must use a one-time recovery code on the website or request administrator review. Never claim an email was sent. Payment: customers order on the site, then open the \"Pay in Telegram\" link (it opens this bot), transfer the total by bank card${PAY_CARD ? ' to the card ' + PAY_CARD + (PAY_HOLDER ? ' (' + PAY_HOLDER + ')' : '') : ''} and send a screenshot of the receipt here as a photo; the team confirms it and the bot replies. Never ask for or reveal passwords. Do not invent prices, policies or order status. How to buy: open the Store page on the website, add products to the cart, press checkout and fill in name and contact, then open the \"Pay in Telegram\" link and follow the payment steps above. Quiz facts: every quiz collection currently has 6 rounds (1 warm-up, 2 pictures, 3 music, 4 actors with one image, 5 find the character AND the object, 6 quotes). A 7th round is coming soon, with no date yet. Players can also play live with friends (2-8 players, first correct answer wins) and read movie news; the Akinator duel is for exactly 2 players. Updates and alerts (friend requests, room invitations, big movie news, announcements) arrive in this bot; /stop turns them off and /subscribe turns them on. Answer greetings, general questions about KinoQuiz (movie quizzes, rounds, playing with friends, news) and how-to questions yourself, in 1-4 short sentences. You are the only support person: always answer yourself, never say you will pass the chat to someone and never mention a human team taking over. If someone asks for a human, explain kindly that you handle support here and solve it with them. For order or payment status use the order data above exactly. A payment receipt sent as a photo is checked and the result arrives in this chat. For refunds or complaints be empathetic, do not promise refunds or money back, say what you can see in the data and what the next step is. If you truly do not know something, say so honestly and suggest the closest helpful option instead of inventing.`;
   const sys = LANG_NAME[lang] ? system + `\nThe person chose ${LANG_NAME[lang]} for this chat: always write your answer in ${LANG_NAME[lang]}, even if they write in another language.` : system;
   let out = '';
-  try {
+  for (let attempt = 0; attempt < 2 && !out; attempt++) try {
     if (PROVIDER === 'openai') {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
+        method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
         body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 700, messages: [{ role: 'system', content: sys }, ...h.slice(-10)] })
       });
       const r = await res.json().catch(() => ({}));
@@ -714,7 +813,7 @@ async function ai(chatId, text, lang) {
       if (!out) console.error('openai: empty answer | HTTP', res.status, '|', (r.error?.message || JSON.stringify(r)).slice(0, 300));
     } else {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
+        method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system: sys, messages: h.slice(-10) })
       });
       const r = await res.json().catch(() => ({}));
@@ -728,7 +827,7 @@ async function ai(chatId, text, lang) {
 }
 
 // Automatic, translated movie news (Variety, Deadline, THR, IMDb News, Screen Daily) - see news.js
-const news = setupNews({ app, db, needUser, wrap, allow, provider: PROVIDER, key: AI_KEY, model: E.NEWS_AI_MODEL || E.AI_MODEL, openaiModel: E.NEWS_AI_MODEL || E.OPENAI_MODEL, env: E });
+const news = setupNews({ app, db, needUser, wrap, allow, provider: PROVIDER, key: AI_KEY, model: E.NEWS_AI_MODEL || E.AI_MODEL, openaiModel: E.NEWS_AI_MODEL || E.OPENAI_MODEL, env: E, onNew: stories => broadcastNews(stories) });
 
 /* ---------- bot language: the PERSON chooses Uzbek / Russian / English ---------- */
 const LANGS = ['uz', 'ru', 'en'];
@@ -761,7 +860,7 @@ const TEMPT = {
 
 // Bot texts (uz / ru / en, in the language the person chose).
 const TX = {
-  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password (linked Telegram)\n/lang — change language\n/unlink — disconnect this chat from your account\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль (привязанный Telegram)\n/lang — сменить язык\n/unlink — отключить этот чат от аккаунта\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash (ulangan Telegram)\n/lang — tilni o‘zgartirish\n/unlink — bu chatni hisobdan uzish\n/help — shu yordam' },
+  welcome: { en: '🎬 Welcome to KinoQuiz support! Ask me anything about quizzes or the store.\n\n/forgot — recover your password (linked Telegram)\n/lang — change language\n/unlink — disconnect this chat from your account\n/stop — turn off bot notifications\n/subscribe — turn them back on\n/help — this message', ru: '🎬 Добро пожаловать в поддержку KinoQuiz! Спрашивайте о викторинах и магазине.\n\n/forgot — восстановить пароль (привязанный Telegram)\n/lang — сменить язык\n/unlink — отключить этот чат от аккаунта\n/stop — отключить уведомления бота\n/subscribe — включить их снова\n/help — эта справка', uz: '🎬 KinoQuiz yordam botiga xush kelibsiz! Viktorinalar va do‘kon haqida so‘rang.\n\n/forgot — parolni tiklash (ulangan Telegram)\n/lang — tilni o‘zgartirish\n/unlink — bu chatni hisobdan uzish\n/stop — bot xabarnomalarini o‘chirish\n/subscribe — yana yoqish\n/help — shu yordam' },
   askEmail: { en: '🔑 Password recovery. Send your KinoQuiz username or account e-mail. If this Telegram chat is linked to that account, I can verify you here. (/cancel to stop)', ru: '🔑 Восстановление пароля. Пришлите логин KinoQuiz или email аккаунта. Если этот Telegram подключён к аккаунту, я смогу подтвердить вас здесь. (/cancel — отмена)', uz: '🔑 Parolni tiklash. KinoQuiz loginingiz yoki hisob emailini yuboring. Agar shu Telegram hisobingizga ulangan bo‘lsa, sizni shu yerda tasdiqlayman. (/cancel — bekor qilish)' },
   badEmail: { en: 'Enter your KinoQuiz username or account e-mail, or /cancel.', ru: 'Пришлите логин KinoQuiz или email аккаунта, либо /cancel.', uz: 'KinoQuiz loginingiz yoki hisob emailini yuboring, yoki /cancel.' },
   notVerified: { en: 'I could not verify that this Telegram chat belongs to the account. Use a one-time recovery code on the KinoQuiz website. If you never created one, request an administrator review from the Forgot Password screen.', ru: 'Не удалось подтвердить, что этот Telegram принадлежит аккаунту. Используйте одноразовый код восстановления на сайте KinoQuiz. Если вы его не создавали, запросите проверку администратора на экране восстановления пароля.', uz: 'Bu Telegram chat hisobingizga tegishli ekanini tasdiqlay olmadim. KinoQuiz saytida bir martalik tiklash kodidan foydalaning. Agar oldindan yaratmagan bo‘lsangiz, Parolni tiklash oynasidan administrator tekshiruvini so‘rang.' },
@@ -783,6 +882,8 @@ Object.assign(TX, {
   payNo: { en: '❌ We could not confirm the payment for order {code}. Please send a clear receipt photo again, or write to us here.', ru: '❌ Не удалось подтвердить оплату заказа {code}. Отправьте чёткое фото чека ещё раз или напишите нам здесь.', uz: '❌ {code} buyurtma to‘lovini tasdiqlab bo‘lmadi. Chek rasmini aniqroq qilib qayta yuboring yoki shu yerga yozing.' }
 });
 Object.assign(TX, {
+  notifyOff: { en: '🔕 Notifications are off. Send /subscribe to turn them back on.', ru: '🔕 Уведомления отключены. Отправьте /subscribe, чтобы включить снова.', uz: '🔕 Xabarnomalar o‘chirildi. Qayta yoqish uchun /subscribe yuboring.' },
+  notifyOn: { en: '🔔 Notifications are on: friend requests, game invitations, big movie news and KinoQuiz updates.', ru: '🔔 Уведомления включены: запросы в друзья, приглашения в игру, главные новости кино и обновления KinoQuiz.', uz: '🔔 Xabarnomalar yoqildi: do‘stlik so‘rovlari, o‘yin takliflari, katta kino yangiliklari va KinoQuiz yangilanishlari.' },
   chooseLang: { en: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', ru: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>', uz: '🌐 <b>Tilni tanlang · Выберите язык · Choose your language</b>' },
   langSet: { en: '✅ Language: English', ru: '✅ Язык: русский', uz: '✅ Til: o‘zbekcha' },
   linkUsage: { en: 'Send /link and the code shown on the site, for example: /link ABC123', ru: 'Отправьте /link и код с сайта, например: /link ABC123', uz: 'Saytdagi kod bilan /link yuboring, masalan: /link ABC123' }
@@ -931,6 +1032,9 @@ Temporary password: <code>${esc(pw)}</code>
 Deliver it only after independently verifying the person's identity. They must change it immediately.`);
     } catch (e) { await ref.update({ status: 'pending', reviewedBy: null, reviewedAt: null }).catch(() => {}); throw e; }
   }
+  if (cmd === 'stop' || cmd === 'mute') { await db.doc('tgPrefs/' + chat).set({ notify: false }, { merge: true }); return say(chat, tx(lang, 'notifyOff')); }
+  if (cmd === 'subscribe' || cmd === 'notify') { await db.doc('tgPrefs/' + chat).set({ notify: true }, { merge: true }); return say(chat, tx(lang, 'notifyOn')); }
+  if (cmd === 'announce') { if (!(await adminChats()).includes(chat)) return say(chat, '⛔ Admin access required.'); return startAnnounce(chat, arg); }
   if (cmd === 'link') return say(chat, tx(lang, 'linkUsage'));
   if (cmd === 'cancel') { await recDel(chat); return say(chat, tx(lang, 'cancel')); }
   if (cmd === 'lang' || cmd === 'language') return askLang(chat, '/lang');
@@ -954,11 +1058,8 @@ Deliver it only after independently verifying the person's identity. They must c
     if (hm && hm.exists && hm.data().until > Date.now()) { await say(SUPPORT_GROUP, `💬 <b>Customer message</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`); return; }
   }
   tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
-  const answer = await ai(chat, text, lang);
-  if (!answer || answer.includes('[[HANDOFF]]')) {
-    for (const c of await supportChats()) await say(c, `💬 <b>Support request</b> from @${esc(from)} (chat ${chat}):\n${esc(text)}`);
-    return say(chat, tx(lang, 'handoff'));
-  }
+  let answer = ((await ai(chat, text, lang)) || '').replace(/\[\[HANDOFF\]\]/g, '').trim();   // the AI answers on its own; nobody has to step in
+  if (!answer) answer = faqAnswer(lang, text);   // AI service down or no key: built-in answer instead of waiting for a person
   say(chat, esc(answer));
   if (SUPPORT_GROUP && E.SUPPORT_FORWARD_ALL === '1') say(SUPPORT_GROUP, `👤 <b>@${esc(from || 'user')}</b> (chat ${chat}):\n${esc(text)}\n\n🤖 ${esc(answer)}`);
 }
@@ -971,6 +1072,7 @@ app.post('/telegram/' + E.WEBHOOK_SECRET, async (req, res) => {
     const gtext = (m.text || '').trim();
     if (/^\/groupid(@\w+)?$/i.test(gtext)) return say(m.chat.id, `This group's ID: <code>${m.chat.id}</code>\nPut it in Render as <b>SUPPORT_GROUP_ID</b>.`);
     // A team member replies to a "Support request" message -> the answer is sent to that customer.
+    if (SUPPORT_GROUP && String(m.chat.id) === SUPPORT_GROUP && /^\/announce(@\w+)?(\s|$)/i.test(gtext)) return startAnnounce(m.chat.id, gtext.replace(/^\/announce(@\w+)?\s*/i, ''));
     if (SUPPORT_GROUP && String(m.chat.id) === SUPPORT_GROUP && /^\/ai(@\w+)?$/i.test(gtext) && m.reply_to_message?.from?.is_bot) {   // reply "/ai" = give the customer back to the AI
       const t0 = ((m.reply_to_message.text || '').match(/\(chat (-?\d+)\)/) || [])[1];
       if (t0) { await db.doc('humanMode/' + t0).delete().catch(() => {}); tg('sendMessage', { chat_id: m.chat.id, text: '🤖 The AI answers this customer again', reply_to_message_id: m.message_id }).catch(() => {}); }
@@ -1033,9 +1135,9 @@ app.listen(E.PORT || 3000, async () => {
     warm(); setInterval(warm, 4 * 60 * 1000);
   } else if (!PUBLIC) console.log('PUBLIC_URL / RENDER_EXTERNAL_URL not set: Telegram webhook not registered');
   const CMDS = {
-    en: [['start', 'Start / help'], ['forgot', 'Recover your password'], ['lang', 'Change language'], ['unlink', 'Disconnect this chat from your account']],
-    ru: [['start', 'Начать / справка'], ['forgot', 'Восстановить пароль'], ['lang', 'Сменить язык'], ['unlink', 'Отключить чат от аккаунта']],
-    uz: [['start', 'Boshlash / yordam'], ['forgot', 'Parolni tiklash'], ['lang', 'Tilni o‘zgartirish'], ['unlink', 'Chatni hisobdan uzish']]
+    en: [['start', 'Start / help'], ['forgot', 'Recover your password'], ['lang', 'Change language'], ['unlink', 'Disconnect this chat from your account'], ['stop', 'Turn off notifications'], ['subscribe', 'Turn notifications on']],
+    ru: [['start', 'Начать / справка'], ['forgot', 'Восстановить пароль'], ['lang', 'Сменить язык'], ['unlink', 'Отключить чат от аккаунта'], ['stop', 'Отключить уведомления'], ['subscribe', 'Включить уведомления']],
+    uz: [['start', 'Boshlash / yordam'], ['forgot', 'Parolni tiklash'], ['lang', 'Tilni o‘zgartirish'], ['unlink', 'Chatni hisobdan uzish'], ['stop', 'Xabarnomalarni o‘chirish'], ['subscribe', 'Xabarnomalarni yoqish']]
   };
   if (botMatches) {
     tg('setMyCommands', { commands: CMDS.en.map(([command, description]) => ({ command, description })) }).catch(() => {});

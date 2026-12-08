@@ -1,10 +1,23 @@
+## v35 changes
+**Round 7 removed everywhere.** Collections now have **6 rounds**: warm-up, pictures, music, actors, character + object, quotes. The video round is gone from the quiz studio, the game, the live lobby, the home page, translations (uz/ru/en), the SEO pages and the bot's knowledge. Questions that were already saved in the old round 7 are simply hidden (nothing is deleted from the database). When the new 7th round is ready, add it to `CATS` in `public/index.html` and the studio and game pick it up automatically.
+The four old stand-alone pages (`index.html`, `index (1).html`, `KinoQuiz_Cinema_Studio_v10/v11.html`) were not used by the server and still contained round 7, so they were removed. The live site is `public/index.html`.
+
+**Everything is sent by the bot (@KinoQuizofficial_bot), not by e-mail.**
+- Personal alerts go to the person's linked Telegram: friend requests, friend request accepted, game/room invitations, admin access, order confirmation and payment result.
+- **News:** after each news refresh the bot sends the biggest new stories (default 2 per refresh) to everyone who started the bot. `NEWS_PUSH=0` turns this off, `NEWS_PUSH_MAX` changes the number. The first refresh after a fresh install does not send anything.
+- **Updates / announcements:** an owner or admin (Telegram connected, or inside the support group) sends `/announce Your text`. The bot shows a preview with a **Send** button, then delivers it to all subscribers. Per language: `/announce` followed by lines `uz: ...`, `ru: ...`, `en: ...`; each person gets their own language.
+- People can switch it off with `/stop` and on again with `/subscribe`. A chat that blocks the bot is switched off automatically.
+- E-mail is no longer used for any notification. The mail settings are optional and only used by `/diag mail`.
+
+**AI auto-reply answers without you.** The bot's AI now always answers by itself: it no longer hands customers over to the team. It knows the products, the payment steps, the 6 rounds, and the person's own orders (status of payment read from the database). It retries once if the AI service hiccups, and if the AI is down or no key is set it gives a built-in answer (password, buying, general) instead of waiting for a person. Requirements: `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` + `OPENAI_MODEL`) in Render. Receipts still need a human tap on **Confirm paid / Reject** (the bot cannot see your bank account); everything else is automatic. Optional: `SUPPORT_FORWARD_ALL=1` copies conversations into the support group so you can read them, and replying to a message there still lets you take over a chat for `HUMAN_MODE_MIN` minutes (`/ai` hands it back).
+
 ## v34 changes
 **Bot speed (/forgot):** the bot no longer waits for Firestore before it replies (recovery state is kept in memory and saved in the background); the account/link/profile lookups run in parallel; the temporary-password steps run in parallel; Telegram calls have a 12 s timeout; Firestore + Auth connections are kept warm every 4 minutes (and the self-ping now runs every 4 min instead of 10). `/diag` still shows timings, and recovery log lines now include the total time.
 
 **Rounds:**
 - Round 4 (actors): exactly **1 image** per question (was 3+ media).
 - Round 5: players must find the **character AND the object**. In the studio each question has two answer boxes (Character, Object). Players type both in one box, e.g. `Thor, hammer` (any order). Bulk paste for round 5: `Question => Character => Object`. Older round-5 questions with a single answer still work.
-- Round 7: the **1-second limit is removed**; the video plays in full with the normal player (also shown now in the live lobby).
+- Round 7 (video) was later removed in v35.
 
 ## Telegram-only password recovery (v33)
 Password recovery no longer sends a reset code or temporary password by e-mail. The official bot is **@KinoQuizofficial_bot**.

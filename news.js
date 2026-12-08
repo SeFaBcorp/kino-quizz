@@ -174,7 +174,7 @@ function guessCat(t) {
   return 'premieres';
 }
 
-export function setupNews({ app, db, needUser, wrap, allow, provider, key, model, openaiModel, env }) {
+export function setupNews({ app, db, needUser, wrap, allow, provider, key, model, openaiModel, env, onNew }) {
   let FEEDS = DEFAULT_FEEDS;
   if (env.NEWS_FEEDS) {
     try {
@@ -302,7 +302,7 @@ Rules:
   async function run() {
     if (running) return false;
     running = true; status.running = true;
-    const started = Date.now(), sources = [];
+    const started = Date.now(), sources = [], published = [];
     try {
       const seenDoc = (await db.doc('newsMeta/seen').get()).data() || {};
       const seen = new Set(Array.isArray(seenDoc.ids) ? seenDoc.ids : []);
@@ -343,6 +343,7 @@ Rules:
                 sample: false, auto: true, raw: !!r.raw, mt: !!r.mt, imp: r.imp || (r.raw || r.mt ? 4 : 0), tr: r.tr, at: Date.now(), ...(x.img && env.NEWS_IMAGES !== '0' ? { img: x.img } : {}),
               });
               st.added++;
+              published.push({ id, cat: f.cat || r.cat, imp: r.imp || 4, tr: r.tr, url: x.real || x.url, source: f.name, date: x.date });
             });
             await wb.commit();
           }
@@ -361,6 +362,8 @@ Rules:
       await retranslate().catch(e => { aiErr = String(e.message || e).slice(0, 120); });
       // forget very old ids, drop old automatic stories
       await db.doc('newsMeta/seen').set({ ids: [...seen].slice(-1500), at: Date.now(), imp: 1 });
+      // the very first run only fills the site; later runs tell the bot's subscribers about the biggest new stories
+      if (seenDoc.at && onNew && published.length) Promise.resolve(onNew(published)).catch(e => console.error('news push:', e.message));
       const old = (await db.collection('news').where('auto', '==', true).get()).docs.filter(d => String(d.data().date || '') < cutoff);
       for (let i = 0; i < old.length; i += 400) { const wb = db.batch(); old.slice(i, i + 400).forEach(d => wb.delete(d.ref)); await wb.commit(); }
     } catch (e) {
