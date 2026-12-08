@@ -1,3 +1,11 @@
+## v34 changes
+**Bot speed (/forgot):** the bot no longer waits for Firestore before it replies (recovery state is kept in memory and saved in the background); the account/link/profile lookups run in parallel; the temporary-password steps run in parallel; Telegram calls have a 12 s timeout; Firestore + Auth connections are kept warm every 4 minutes (and the self-ping now runs every 4 min instead of 10). `/diag` still shows timings, and recovery log lines now include the total time.
+
+**Rounds:**
+- Round 4 (actors): exactly **1 image** per question (was 3+ media).
+- Round 5: players must find the **character AND the object**. In the studio each question has two answer boxes (Character, Object). Players type both in one box, e.g. `Thor, hammer` (any order). Bulk paste for round 5: `Question => Character => Object`. Older round-5 questions with a single answer still work.
+- Round 7: the **1-second limit is removed**; the video plays in full with the normal player (also shown now in the live lobby).
+
 ## Telegram-only password recovery (v33)
 Password recovery no longer sends a reset code or temporary password by e-mail. The official bot is **@KinoQuizofficial_bot**.
 

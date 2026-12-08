@@ -69,7 +69,7 @@ async function mail(to, subject, text) {
 }
 
 /* ---------- small helpers ---------- */
-const tg = (method, body) => fetch(`${TG}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+const tg = (method, body) => fetch(`${TG}/${method}`, { method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
 // Sends a Telegram message. Failures are LOGGED (they used to vanish silently); a text Telegram cannot parse as HTML is re-sent as plain text.
 const say = async (chat_id, text, extra = {}) => {
   try {
@@ -139,8 +139,10 @@ async function findUser(identifier) {
 async function issueTemp(uid) {
   const pw = tempPw();
   await auth.updateUser(uid, { password: pw });
-  await auth.revokeRefreshTokens(uid).catch(e => console.error('refresh-token revoke after temp reset:', e.message));
-  await db.doc('users/' + uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true });
+  await Promise.all([   // independent of each other -> run together (was 2 extra round trips in a row)
+    auth.revokeRefreshTokens(uid).catch(e => console.error('refresh-token revoke after temp reset:', e.message)),
+    db.doc('users/' + uid).set({ mustChange: true, tempAt: Date.now() }, { merge: true })
+  ]);
   return pw;
 }
 
@@ -790,7 +792,7 @@ const tx = (lang, k) => (TX[k][lang] || TX[k].en);
 // Short-lived Telegram recovery conversation state is stored in Firestore so Render restarts do not lose it.
 const recCache = new Map();   // chatId -> { step:'identifier', exp }
 const recChecked = new Set();   // chats whose state we already looked up (one server = the only writer, so 'none' stays true)
-async function recDel(chat) { recCache.delete(chat); recChecked.add(chat); await db.doc('tgRecovery/' + chat).delete().catch(() => {}); }
+function recDel(chat) { recCache.delete(chat); recChecked.add(chat); db.doc('tgRecovery/' + chat).delete().catch(() => {}); }   // background clean-up, nobody waits for it
 async function recGet(chat) {
   let st = recCache.get(chat);
   if (!st && !recChecked.has(chat)) {
@@ -801,9 +803,9 @@ async function recGet(chat) {
   if (st && st.exp < Date.now()) { await recDel(chat); return null; }
   return st || null;
 }
-async function recSet(chat, st) {
+function recSet(chat, st) {
   recCache.set(chat, st); recChecked.add(chat); if (recCache.size > 2000) recCache.clear();
-  await db.doc('tgRecovery/' + chat).set(st).catch(e => console.error('tgRecovery write:', e.message));
+  db.doc('tgRecovery/' + chat).set(st).catch(e => console.error('tgRecovery write:', e.message));   // saved in the background so /forgot answers at once
 }
 const tempMessage = (lang, u, d, pw) => { const T = TEMPT[lang] || TEMPT.en; return `🔑 <b>${T.h}</b>\n${T.login}: <code>${esc(u.email)}</code>${d.username ? `  ${T.or}  <code>${esc(d.username)}</code>` : ''}\n${T.pw}: <code>${esc(pw)}</code>\n${T.note}`; };
 
@@ -818,22 +820,25 @@ async function recoveryIdentifier(chat, text, lang, from) {
   const identifier = lower(text).replace(/^@/, '');
   if (!identifier || identifier.length > 120) return say(chat, tx(lang, 'badEmail'));
   if (!allow('botfg:' + sha(identifier), 3, 3600e3) || !allow('botfgchat:' + chat, 6, 3600e3)) { await recDel(chat); return say(chat, tx(lang, 'rate')); }
+  const t0 = Date.now();
+  tg('sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});   // the person sees the bot is working
   const u = await findUser(identifier);
   if (!u) {
     note('bot', identifier, 'not disclosed', 'unknown account or unlinked Telegram');
-    await recDel(chat);
+    recDel(chat);
     return say(chat, tx(lang, 'notVerified'));
   }
-  const linked = await chatOf(u.uid);
+  const [linked, profile] = await Promise.all([chatOf(u.uid), db.doc('users/' + u.uid).get()]);   // two independent reads at the same time
   if (String(linked) !== String(chat)) {
     note('bot', identifier, 'not disclosed', 'unknown account or unlinked Telegram');
-    await recDel(chat);
+    recDel(chat);
     return say(chat, tx(lang, 'notVerified'));
   }
-  const d = (await db.doc('users/' + u.uid).get()).data() || {};
-  note('bot', identifier, 'verified', 'Telegram chat matches linked account');
-  await recDel(chat);
-  return say(chat, tempMessage(lang, u, d, await issueTemp(u.uid)));
+  const d = profile.data() || {};
+  recDel(chat);
+  const pw = await issueTemp(u.uid);
+  note('bot', identifier, 'verified', 'Telegram chat matches linked account', Date.now() - t0);
+  return say(chat, tempMessage(lang, u, d, pw));
 }
 
 // Connect this Telegram chat to the account that created the code on the site (/start link_CODE or /link CODE).
@@ -1022,7 +1027,10 @@ app.listen(E.PORT || 3000, async () => {
   if (PUBLIC && botMatches) {
     console.log('webhook:', (await tg('setWebhook', { url: `${PUBLIC}/telegram/${E.WEBHOOK_SECRET}`, allowed_updates: ['message', 'callback_query'] }).catch(e => ({ description: String(e) }))).description);
     // Free Render sleeps after 15 min without traffic; pinging ourselves keeps the bot awake.
-    setInterval(() => fetch(PUBLIC + '/healthz').catch(() => {}), 10 * 60 * 1000);
+    setInterval(() => fetch(PUBLIC + '/healthz').catch(() => {}), 4 * 60 * 1000);
+    // A cold Firestore/Auth connection costs 1-3 s on the first request. Touch both regularly so /forgot never pays that price.
+    const warm = () => { db.doc('tgPrefs/ping').get().catch(() => {}); auth.getUserByEmail(OWNERS[0] || 'warm@up.invalid').catch(() => {}); };
+    warm(); setInterval(warm, 4 * 60 * 1000);
   } else if (!PUBLIC) console.log('PUBLIC_URL / RENDER_EXTERNAL_URL not set: Telegram webhook not registered');
   const CMDS = {
     en: [['start', 'Start / help'], ['forgot', 'Recover your password'], ['lang', 'Change language'], ['unlink', 'Disconnect this chat from your account']],
