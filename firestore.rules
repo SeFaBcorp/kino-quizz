@@ -12,8 +12,18 @@ service cloud.firestore {
       allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
                        && request.resource.data.stock < resource.data.stock && request.resource.data.stock >= 0;
     }
+    // One leaderboard entry per player per collection: the document id is <uid>_<collection id>, entries are create-only
+    // (no update/delete for players), so only the FIRST attempt can ever be saved. Obviously impossible results are refused.
     match /ranks/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.cid is string
+        && id == request.auth.uid + '_' + request.resource.data.cid
+        && request.resource.data.total is int && request.resource.data.total >= 1 && request.resource.data.total <= 300
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= request.resource.data.total
+        && request.resource.data.seconds is int && request.resource.data.seconds >= request.resource.data.total * 2
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow delete: if isAdmin();
     }
     match /orders/{id} {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid;

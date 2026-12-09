@@ -87,6 +87,9 @@
 /* formal default theme: no aurora glow, calm flat background */
 :root[data-preset="classic"] .aurora{display:none}
 :root[data-mode="dark"][data-preset="classic"]{--bg:#0F1115;--bg2:#151922;--surface:#171B23;--raise:#1E232D;--ink:#ECEFF4;--muted:#9AA3B4;--line:#272D38;--accent:#5B8DEF;--on-accent:#07101F;--alt:#5B8DEF;--hero1:#0F1115;--hero2:#171B23;--hero3:#1E2A44}
+.kq-rankbar{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;font-size:13px;display:grid;gap:7px}.kq-rankbar.practice{opacity:.85}.kq-rankbar.bad{border-color:#e5484d}.kq-rankbar small{color:#f0b429}
+.kq-tbar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}.kq-tbar i{display:block;height:100%;background:var(--accent);transition:width .25s linear}.kq-tbar i.low{background:#e5484d}
+.kq-nocopy,.kq-nocopy *{-webkit-user-select:none;user-select:none}.kq-nocopy input{-webkit-user-select:text;user-select:text}
 </style><script>(function(){var d=document.documentElement;try{var t=JSON.parse(localStorage.getItem('kq_theme')||'null')||{};d.setAttribute('data-theme','dark');d.setAttribute('data-mode','dark');d.setAttribute('data-preset',/^[a-z]+$/.test(t.preset||'')?t.preset:'classic');try{if(localStorage.getItem('kq_rail')==='off')d.classList.add('rail-off')}catch(e){}}catch(e){d.setAttribute('data-theme','dark');d.setAttribute('data-mode','dark');d.setAttribute('data-preset','classic')}})()</script></head><body>
 <style>
 /* Layout: fixed left sidebar of sections, top bar with search + language + account, one working view on the right. */
@@ -1574,7 +1577,7 @@ function bestFor(cid){var b=(S.scores[me()]||{})[cid];return b?Math.round(b.s/b.
 function bestAll(){var m=null;allCollections().forEach(function(c){var v=bestFor(c.id);if(v!==null&&(m===null||v>m))m=v});return m}
 
 function rankingView(){
- var rows=(S.ranks||[]).slice().sort(function(a,b){return b.score-a.score||a.seconds-b.seconds||b.correct-a.correct}).slice(0,20);
+ var rows=kqBoard(20);
  var title=S.lang==='uz'?'Eng yaxshi natijalar':S.lang==='ru'?'Лучшие результаты':'Top rankings';
  var sub=S.lang==='uz'?'Ball, to‘g‘ri javoblar va yakunlash vaqti bo‘yicha':S.lang==='ru'?'По баллам, правильным ответам и времени':'Ranked by score, correct answers and completion time';
  return '<section class="card pad stack" style="gap:12px"><div><h2>🏆 '+title+'</h2><p class="muted" style="font-size:13px">'+sub+'</p></div>'+
@@ -1948,7 +1951,7 @@ var VIEWS={
  dashboard:function(){
   var n=sortedNews().slice(0,3);
   var cols=allCollections();
-  var ranks=(S.ranks||[]).slice().sort(function(a,b){return b.score-a.score||a.seconds-b.seconds}).slice(0,5);
+  var ranks=kqBoard(5);
   var uz=S.lang==='uz',ru=S.lang==='ru';
   var heroTitle=isAdmin()?(uz?'Kino kechasini yarating':ru?'Создайте свой кино-вечер':'Build your next movie night'):(uz?'Ekranni qanchalik yaxshi bilasiz?':ru?'Насколько хорошо вы знаете экран?':'How well do you know the screen?');
   var heroText=uz?'Bitta to‘plam ichida 6 bosqich: filmlar, seriallar, TV-shoular va multfilmlar.':ru?'6 раундов в одной подборке: фильмы, сериалы, ТВ-шоу и мультфильмы.':'Six rounds in one collection, covering films, TV shows, series and cartoons.';
@@ -2048,7 +2051,7 @@ async function startPlay(id,players){
    if(Array.isArray(it.mediaItems))for(var j=0;j<it.mediaItems.length;j++){var asset=await resolveMediaAsset(it.mediaItems[j]);assets.push(asset||{missing:true})}
    items.push({cat:it.cat,q:it.q,answer:it.answer||'',answer2:it.answer2||'',media:it.media||'',mediaItems:assets,ix:it.__ix});
   }
-  var roster=(Array.isArray(players)&&players.length?players:[me()]).map(function(n){return String(n||'').trim()}).filter(Boolean);if(!roster.length)roster=[me()];S.activeLobby=roster.length>1?{code:'KQ'+Math.random().toString(36).slice(2,7).toUpperCase(),players:roster,cid:id}:null;S.view='quiz';S.play={cid:id,items:items,i:0,picked:null,answerValue:'',score:0,playerScores:roster.reduce(function(o,n){o[n]=0;return o},{}),players:roster,playerIndex:0,by:{},done:false,startedAt:Date.now(),clipPlayed:false,clipTimer:null,tries:0,lastWrong:false,locked:false};render();window.scrollTo(0,0);
+  var roster=(Array.isArray(players)&&players.length?players:[me()]).map(function(n){return String(n||'').trim()}).filter(Boolean);if(!roster.length)roster=[me()];S.activeLobby=roster.length>1?{code:'KQ'+Math.random().toString(36).slice(2,7).toUpperCase(),players:roster,cid:id}:null;S.view='quiz';S.play={cid:id,items:items,i:0,picked:null,answerValue:'',score:0,playerScores:roster.reduce(function(o,n){o[n]=0;return o},{}),players:roster,playerIndex:0,by:{},done:false,startedAt:Date.now(),clipPlayed:false,clipTimer:null,tries:0,lastWrong:false,locked:false};kqRankInit(S.play);render();window.scrollTo(0,0);
  }catch(err){console.error(err);toast('Could not load an uploaded clue. Please reopen the collection.');}
 }
 function safeUrl(u){u=String(u||'').trim();return /^https?:\/\//i.test(u)?u:''}
@@ -2147,7 +2150,7 @@ function playView(){
   var pct=Math.round(p.score/p.items.length*100);
   var by=CATS.map(function(k,i){var b=p.by[i];return b?'<div class="row between"><span>'+esc(t('c_'+k))+'</span><b>'+b.r+' / '+b.n+'</b></div>':''}).join('');
   var playerStanding=(p.players&&p.players.length>1)?'<section class="card pad stack"><h2>🏆 '+(S.lang==='uz'?'O‘yinchilar natijasi':S.lang==='ru'?'Результаты игроков':'Player standings')+'</h2>'+(p.players.slice().sort(function(a,b){return(p.playerScores[b]||0)-(p.playerScores[a]||0)}).map(function(n,i){return '<div class="cart-row"><b>'+(i+1)+'. '+esc(n)+'</b><strong>'+(p.playerScores[n]||0)+' '+(S.lang==='uz'?'ball':S.lang==='ru'?'очков':'points')+'</strong></div>'}).join(''))+'</section>':'';
-  return '<div class="stack"><div class="head"><span class="lbl-up">'+esc(c.title)+'</span><h1>'+esc(t('score'))+': '+p.score+' / '+p.items.length+'</h1><p class="muted">Completion time: <b>'+Math.floor(p.seconds/60)+'m '+(p.seconds%60)+'s</b></p></div><div class="card pad stack" style="gap:10px"><div class="bar"><i style="width:'+pct+'%"></i></div>'+by+'</div>'+playerStanding+'<div class="row"><button class="btn primary" data-a="startplay" data-id="'+esc(p.cid)+'">'+esc(t('play_again'))+'</button><button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
+  return '<div class="stack"><div class="head"><span class="lbl-up">'+esc(c.title)+'</span><h1>'+esc(t('score'))+': '+p.score+' / '+p.items.length+'</h1><p class="muted">Completion time: <b>'+Math.floor(p.seconds/60)+'m '+(p.seconds%60)+'s</b></p></div>'+kqRankResult(p)+'<div class="card pad stack" style="gap:10px"><div class="bar"><i style="width:'+pct+'%"></i></div>'+by+'</div>'+playerStanding+'<div class="row"><button class="btn primary" data-a="startplay" data-id="'+esc(p.cid)+'">'+esc(t('play_again'))+'</button><button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
  }
  var it=p.items[p.i],answered=p.picked!==null,uz=S.lang==='uz',ru=S.lang==='ru';
  var media='';
@@ -2155,13 +2158,93 @@ function playView(){
  if(it.media&&(it.cat===1||it.cat===2))media=mediaAssetHtml({src:it.media,type:mediaTypeFromUrl(it.media),cat:it.cat});
  var feedback='';
  if(p.picked===true)feedback='<div class="attempt-note success" role="status">'+(uz?'✓ To‘g‘ri javob!':ru?'✓ Верно!':'✓ Correct!')+'</div>';
- else if(p.locked)feedback='<div class="attempt-note" role="status">'+(uz?'3 ta urinish tugadi. To‘g‘ri javob ko‘rsatilmaydi.':ru?'Три попытки закончились. Правильный ответ не будет показан.':'Three attempts used. The correct answer will not be revealed.')+'</div>';
+ else if(p.expired)feedback='<div class="attempt-note" role="status">⏱ '+L('Vaqt tugadi. Javob oshkor qilinmaydi.','Время вышло. Ответ не будет показан.','Time is up. The answer is not shown.')+'</div>';else if(p.locked)feedback='<div class="attempt-note" role="status">'+(uz?'3 ta urinish tugadi. To‘g‘ri javob ko‘rsatilmaydi.':ru?'Три попытки закончились. Правильный ответ не будет показан.':'Three attempts used. The correct answer will not be revealed.')+'</div>';
  else if(p.tries>0)feedback='<div class="attempt-note" role="status">'+(uz?'Bu javob noto‘g‘ri. Yana '+(3-p.tries)+' ta urinish qoldi. Javob oshkor qilinmaydi.':ru?'Неверный ответ. Осталось попыток: '+(3-p.tries)+'. Ответ не раскрывается.':'Not quite. '+(3-p.tries)+(3-p.tries===1?' attempt left.':' attempts left.')+' The answer will not be revealed.')+'</div>';
- var answerField='<label class="answer-entry">'+(uz?'Javobingiz':ru?'Ваш ответ':'Your answer')+'<input id="answerinput" type="text" value="'+esc(p.answerValue||'')+'" placeholder="'+(it.answer2?(uz?'Qahramon va narsa (masalan: Tor, bolg‘a)':ru?'Персонаж и предмет (например: Тор, молот)':'Character and object (e.g. Thor, hammer)'):(uz?'Javobni shu yerga yozing':ru?'Введите ответ здесь':'Type your answer here'))+'" '+(answered?'disabled':'')+' autocomplete="off"></label><span class="attempt-hint">'+(uz?'Har bir savol uchun 3 ta urinish. To‘g‘ri javob ochilmaydi.':ru?'Три попытки на вопрос. Правильный ответ не раскрывается.':'3 attempts per question · the correct answer is never revealed')+'</span>';
+ var answerField='<label class="answer-entry">'+(uz?'Javobingiz':ru?'Ваш ответ':'Your answer')+'<input id="answerinput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(p.answerValue||'')+'" placeholder="'+(it.answer2?(uz?'Qahramon va narsa (masalan: Tor, bolg‘a)':ru?'Персонаж и предмет (например: Тор, молот)':'Character and object (e.g. Thor, hammer)'):(uz?'Javobni shu yerga yozing':ru?'Введите ответ здесь':'Type your answer here'))+'" '+(answered?'disabled':'')+' autocomplete="off"></label><span class="attempt-hint">'+(uz?'Har bir savol uchun 3 ta urinish. To‘g‘ri javob ochilmaydi.':ru?'Три попытки на вопрос. Правильный ответ не раскрывается.':'3 attempts per question · the correct answer is never revealed')+'</span>';
  var actions=answered?'<button class="btn primary" data-a="nextq">'+esc(p.i+1===p.items.length?t('finish'):t('next'))+'</button>':'<button class="btn primary" data-a="submitanswer">'+(uz?'Javobni tekshirish':ru?'Проверить ответ':'Check answer')+'</button>';
  var turnBanner=p.players&&p.players.length>1?'<div class="turn-banner"><span>🎮</span><div><small>'+(uz?'HOZIRGI NAVBAT':ru?'ТЕКУЩИЙ ХОД':'NOW PLAYING')+'</small><b>'+esc(p.players[p.playerIndex])+'</b></div><span class="badge">'+esc(S.activeLobby?S.activeLobby.code:'')+'</span></div>':'';
- return '<div class="stack"><div class="row between"><span class="lbl-up">'+esc(c.title)+'</span><span class="muted" style="font-variant-numeric:tabular-nums">'+(p.i+1)+' / '+p.items.length+'</span></div><div class="bar"><i style="width:'+((p.i+1)/p.items.length*100)+'%"></i></div>'+turnBanner+'<div class="card pad stack">'+media+'<span class="badge" style="align-self:flex-start">'+esc(t('c_'+CATS[it.cat]))+'</span><h2 style="font-family:var(--font-body);font-size:20px;line-height:1.45">'+esc(it.q)+'</h2>'+answerField+feedback+'</div><div class="row">'+actions+'<button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
+ return '<div class="stack'+(p.ranked?' kq-nocopy':'')+'">'+kqRankBanner(p)+'<div class="row between"><span class="lbl-up">'+esc(c.title)+'</span><span class="muted" style="font-variant-numeric:tabular-nums">'+(p.i+1)+' / '+p.items.length+'</span></div><div class="bar"><i style="width:'+((p.i+1)/p.items.length*100)+'%"></i></div>'+turnBanner+'<div class="card pad stack">'+media+'<span class="badge" style="align-self:flex-start">'+esc(t('c_'+CATS[it.cat]))+'</span><h2 style="font-family:var(--font-body);font-size:20px;line-height:1.45">'+esc(it.q)+'</h2>'+answerField+feedback+'</div><div class="row">'+actions+'<button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
 }
+
+/* ===== Fair rankings =====
+   1. Only a player's FIRST attempt at each collection is ranked (doc id = uid_collection, create-only in firestore.rules). Replays are practice.
+   2. The board shows one row per player: points and time added up over the collections they have ranked in.
+   3. A ranked attempt has a time limit per question, blocks paste / copy / right-click on the question, and records when the player leaves the page.
+      Leaving 3 times (3+ seconds each) or answering faster than 2 s per question uses the attempt up with 0 points.
+   4. Friends games (2+ players) are never ranked. */
+var KQ_LIMIT_TEXT=45,KQ_LIMIT_MEDIA=75,KQ_MAX_LEAVES=3;
+function kqUid(){return S.session?(S.session.uid||me()):''}
+function kqRankInit(p){
+ p.qStart=Date.now();p.leaves=0;p.flag='';p.expired=false;p.hideAt=0;
+ var uid=kqUid(),multi=!!(p.players&&p.players.length>1);
+ p.rankedBefore=!!uid&&!multi&&(S.ranks||[]).some(function(r){return r&&r.cid===p.cid&&r.uid===uid});
+ p.ranked=!!uid&&!multi&&!p.rankedBefore;
+}
+function kqLimit(p){var it=p.items[p.i]||{};return (it.mediaItems&&it.mediaItems.length)||it.media?KQ_LIMIT_MEDIA:KQ_LIMIT_TEXT}
+function kqRankBanner(p){
+ if(p.players&&p.players.length>1)return '';
+ if(p.ranked){
+  var rem=Math.max(0,Math.ceil(kqLimit(p)-(Date.now()-p.qStart)/1000)),live=p.picked===null&&!p.locked;
+  return '<div class="kq-rankbar"><div class="row between"><span>🏆 '+L('Reytingli urinish: faqat birinchi urinish hisoblanadi','Рейтинговая попытка: учитывается только первая','Ranked attempt: only your first try counts')+'</span>'+(live?'<b id="kqtimer">'+rem+'s</b>':'')+'</div>'+(live?'<div class="kq-tbar"><i id="kqtbar" style="width:'+Math.round(rem/kqLimit(p)*100)+'%"></i></div>':'')+
+   (p.leaves?'<small>⚠ '+L('Sahifani tark etdingiz','Вы покидали страницу','You left the page')+': '+p.leaves+'/'+KQ_MAX_LEAVES+'</small>':'')+'</div>';
+ }
+ if(p.rankedBefore)return '<div class="kq-rankbar practice"><span>📝 '+L('Mashq: bu viktorina allaqachon reytingda hisoblangan, natija reytingni o‘zgartirmaydi','Тренировка: эта викторина уже учтена в рейтинге, результат его не изменит','Practice: this quiz is already ranked, so this run will not change the leaderboard')+'</span></div>';
+ return '';
+}
+function kqRankResult(p){
+ if(p.players&&p.players.length>1)return '';
+ var m='';
+ if(p.rankedSaved&&!p.flag)m='🏆 '+L('Natija reytingga yozildi (birinchi urinish).','Результат записан в рейтинг (первая попытка).','Saved to the leaderboard (first attempt).');
+ else if(p.flag)m='⚠ '+L('Reytingga hisoblanmadi (0 ball): ','Не засчитано (0 баллов): ','Not counted, 0 points: ')+(p.flag==='leaves'?L('sahifani 3 marta tark etdingiz.','вы 3 раза покидали страницу.','you left the page 3 times.'):L('javoblar juda tez edi.','ответы слишком быстрые.','answers were too fast.'));
+ else if(p.rankedBefore)m='📝 '+L('Mashq: reytingdagi birinchi natijangiz o‘zgarmadi.','Тренировка: ваш первый результат в рейтинге не изменился.','Practice: your first ranked result is unchanged.');
+ return m?'<div class="kq-rankbar'+(p.flag?' bad':'')+'"><span>'+m+'</span></div>':'';
+}
+function kqRankFinish(p,title){
+ var total=p.items.length;
+ if(!p.flag&&total>=5&&p.seconds/total<2)p.flag='fast';
+ p.rankedSaved=false;
+ if(!p.ranked||!kqUid())return;
+ var uid=kqUid(),e={id:uid+'_'+p.cid,uid:uid,cid:p.cid,name:(S.session&&S.session.name)||me(),title:title,score:p.flag?0:p.score,total:total,correct:p.flag?0:p.score,seconds:p.seconds,at:Date.now(),v:2};
+ if(p.flag)e.flag=p.flag;
+ S.ranks=(S.ranks||[]).filter(function(r){return r&&r.id!==e.id});S.ranks.push(e);sv('ranks',S.ranks);p.rankedSaved=true;
+}
+function kqBoard(limit){
+ var by={};
+ (S.ranks||[]).forEach(function(r){
+  if(!r||!r.cid||!r.uid)return;
+  var o=by[r.uid]||(by[r.uid]={name:r.name,score:0,total:0,seconds:0,n:0,at:0});
+  o.score+=Number(r.score)||0;o.total+=Number(r.total)||0;o.seconds+=Number(r.seconds)||0;o.n++;
+  if((r.at||0)>=o.at){o.at=r.at||0;o.name=r.name||o.name}
+ });
+ return Object.keys(by).map(function(k){var o=by[k];o.title=o.n+' '+L('viktorina','викторин','quizzes');return o})
+  .sort(function(a,b){return b.score-a.score||a.seconds-b.seconds}).slice(0,limit);
+}
+function kqRankActive(){var p=S.play;return !!(p&&p.ranked&&!p.done&&p.picked===null&&!p.locked&&S.view==='quiz')}
+function kqExpire(p){
+ var it=p.items[p.i];p.picked=false;p.locked=true;p.expired=true;
+ var b=p.by[it.cat]||(p.by[it.cat]={r:0,n:0});b.n++;renderMain();
+}
+setInterval(function(){
+ if(!kqRankActive())return;var p=S.play,lim=kqLimit(p),left=lim-(Date.now()-p.qStart)/1000;
+ if(left<=0){kqExpire(p);return}
+ var t=$('#kqtimer'),b=$('#kqtbar');if(t)t.textContent=Math.ceil(left)+'s';if(b){b.style.width=Math.round(left/lim*100)+'%';b.classList.toggle('low',left<10)}
+},250);
+function kqAway(on){
+ var p=S.play;if(!kqRankActive())return;
+ if(on){if(!p.hideAt)p.hideAt=Date.now();return}
+ if(p.hideAt&&Date.now()-p.hideAt>=3000){
+  p.leaves=(p.leaves||0)+1;
+  if(p.leaves>=KQ_MAX_LEAVES&&!p.flag)p.flag='leaves';
+  toast('⚠ '+L('Reytingli o‘yin paytida sahifani tark etish qayd etiladi ('+p.leaves+'/'+KQ_MAX_LEAVES+'). '+KQ_MAX_LEAVES+' marta bo‘lsa natija hisoblanmaydi.','Выход со страницы во время рейтинговой игры фиксируется ('+p.leaves+'/'+KQ_MAX_LEAVES+'). При '+KQ_MAX_LEAVES+' выходах результат не засчитывается.','Leaving the page during a ranked quiz is recorded ('+p.leaves+'/'+KQ_MAX_LEAVES+'). At '+KQ_MAX_LEAVES+' the result will not count.'),6000);
+  renderMain();
+ }
+ p.hideAt=0;
+}
+document.addEventListener('visibilitychange',function(){kqAway(document.hidden)});
+window.addEventListener('blur',function(){kqAway(true)});
+window.addEventListener('focus',function(){kqAway(false)});
+['paste','drop'].forEach(function(ev){document.addEventListener(ev,function(e){if(kqRankActive()&&e.target&&e.target.id==='answerinput'){e.preventDefault();toast(L('Reytingli o‘yinda qo‘yib bo‘lmaydi, javobni o‘zingiz yozing.','В рейтинговой игре вставка отключена, введите ответ сами.','Pasting is off in a ranked quiz, please type your answer.'),3500)}},true)});
+['copy','cut','contextmenu','dragstart'].forEach(function(ev){document.addEventListener(ev,function(e){if(kqRankActive()&&e.target&&e.target.closest&&e.target.closest('.kq-nocopy'))e.preventDefault()},true)});
 
 /* ---------- login modal ---------- */
 function needAccount(){if(S.session)return false;toast(L('Avval hisob yarating yoki tizimga kiring.','Сначала создайте аккаунт или войдите.','Please create an account or sign in first.'),4500);openLogin();return true}
@@ -2503,7 +2586,7 @@ document.addEventListener('click',function(e){
   case 'resetranks':{if(!isOwner())break;if(!confirm(L('Barcha reyting va eng yaxshi natijalar o‘chiriladi. Davom etasizmi?','Весь рейтинг и лучшие результаты будут удалены. Продолжить?','This deletes the whole leaderboard and every player\'s best scores. Continue?')))break;var api0=kq();if(!api0||!api0.resetRankings){toast('Server not connected');break}api0.resetRankings().then(function(r){S.ranks=[];S.scores={};sv('ranks',[],true);sv('scores',{},true);renderMain();toast(L('Reyting tozalandi','Рейтинг сброшен','Rankings reset')+' ('+(r.ranks||0)+')',4000)},function(e){toast((e&&e.message)||'Reset failed',5000)});break}
   case 'deleteproduct':S.products=S.products.filter(function(x){return x.id!==id});S.cart=S.cart.filter(function(x){return x.id!==id});sv('products',S.products);sv('cart',S.cart);renderMain();break;
   case 'submitanswer':{var p=S.play;if(!p||p.picked!==null||p.locked)break;var field=$('#answerinput'),it=p.items[p.i],value=field?field.value.trim():'';if(!value){toast(S.lang==='uz'?'Javobni kiriting':S.lang==='ru'?'Введите ответ':'Please enter an answer.');break}p.answerValue=value;p.tries=(p.tries||0)+1;var correct=itemMatches(value,it);if(correct){p.picked=true;p.lastWrong=false;setTimeout(fxBurst,80);var b=p.by[it.cat]||(p.by[it.cat]={r:0,n:0});b.n++;b.r++;p.score++;var currentPlayer=p.players&&p.players[p.playerIndex];if(currentPlayer)p.playerScores[currentPlayer]=(p.playerScores[currentPlayer]||0)+1;}else{p.lastWrong=true;p.answerValue='';if(p.tries>=3){p.picked=false;p.locked=true;var b2=p.by[it.cat]||(p.by[it.cat]={r:0,n:0});b2.n++;}}renderMain();break}
-    case 'nextq':{var p2=S.play;if(p2.i+1>=p2.items.length){p2.done=true;p2.seconds=Math.max(1,Math.round((Date.now()-p2.startedAt)/1000));var titleForRank=(colById(p2.cid)||{}).title||p2.cid;(p2.players&&p2.players.length?p2.players:[me()]).forEach(function(playerName){var individual=p2.playerScores?Number(p2.playerScores[playerName]||0):p2.score;S.ranks.push({name:playerName,title:titleForRank,score:individual,total:p2.items.length,correct:individual,seconds:p2.seconds,at:Date.now(),local:!S.session})});S.ranks=S.ranks||[];sv('ranks',S.ranks);var sc=S.scores[me()]||(S.scores[me()]={});var old=sc[p2.cid];var pct=p2.score/p2.items.length;if(!old||pct>old.s/old.n)sc[p2.cid]={s:p2.score,n:p2.items.length};sv('scores',S.scores);if(p2.score/p2.items.length>=.5)setTimeout(function(){fxConfetti(true)},300)}else{p2.i++;if(p2.players&&p2.players.length>1)p2.playerIndex=(p2.playerIndex+1)%p2.players.length;p2.picked=null;p2.answerValue='';p2.tries=0;p2.lastWrong=false;p2.locked=false;p2.clipPlayed=false;p2.clipDone=false;p2.clipTimer=null}renderMain();window.scrollTo(0,0);break}
+    case 'nextq':{var p2=S.play;if(p2.i+1>=p2.items.length){p2.done=true;p2.seconds=Math.max(1,Math.round((Date.now()-p2.startedAt)/1000));var titleForRank=(colById(p2.cid)||{}).title||p2.cid;kqRankFinish(p2,titleForRank);var sc=S.scores[me()]||(S.scores[me()]={});var old=sc[p2.cid];var pct=p2.score/p2.items.length;if(!old||pct>old.s/old.n)sc[p2.cid]={s:p2.score,n:p2.items.length};sv('scores',S.scores);if(p2.score/p2.items.length>=.5)setTimeout(function(){fxConfetti(true)},300)}else{p2.i++;if(p2.players&&p2.players.length>1)p2.playerIndex=(p2.playerIndex+1)%p2.players.length;p2.picked=null;p2.answerValue='';p2.tries=0;p2.lastWrong=false;p2.locked=false;p2.expired=false;p2.qStart=Date.now();p2.clipPlayed=false;p2.clipDone=false;p2.clipTimer=null}renderMain();window.scrollTo(0,0);break}
   case 'unlock':{var l=S.purchased[me()]||(S.purchased[me()]=[]);l.push(id);sv('purchased',S.purchased);toast(t('unlock_note'));renderMain();break}
   case 'delcol':S.cols=S.cols.filter(function(c){return c.id!==id});sv('cols',S.cols);renderMain();break;
   case 'addroundq':{var ri=+v,box=$('#round-questions-'+ri);if(box){var count=box.querySelectorAll('.round-question').length;box.insertAdjacentHTML('beforeend',roundQuestion(ri,count));var nc=box.querySelectorAll('.round-question')[count],nt=nc&&nc.querySelector('textarea');if(nt)nt.focus();studioStats()}break;}
