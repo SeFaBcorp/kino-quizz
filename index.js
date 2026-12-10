@@ -848,34 +848,108 @@ async function ai(chatId, text, lang) {
   h.push({ role: 'assistant', content: out }); history.set(chatId, h.slice(-10)); if (history.size > 2000) history.clear(); return out;
 }
 
-/* Quiz studio: when a collection is saved, every answer is translated into the other two languages (English / Russian / Uzbek Latin)
-   and stored as extra accepted answers, so "voqelik", "reality" and "реальность" are all correct. */
-async function aiTranslateAnswers(list) {
-  const system = 'You help a movie-quiz site accept answers in several languages. For EACH numbered input (a movie title, character, person, object or ordinary word) give the other-language forms a player might type: English, Russian (Cyrillic) and Uzbek (Latin script, e.g. o‘, g‘, sh, ch). Include only real translations or the widely used local name. Never repeat the input itself. Names that are the same in Latin script in all languages need only the Russian Cyrillic form. If there is nothing to add, use an empty array. Reply with ONLY a JSON array: one array of strings per input, same order, at most 4 strings each, no comments.';
-  const user = list.map((a, i) => (i + 1) + '. ' + a).join('\n');
+/* Quiz studio: when a collection is saved, the server (a) translates every question into Uzbek, Russian and English so the quiz follows the
+   interface language, and (b) turns every answer into a list of accepted answers: translations plus, for a person's or character's name,
+   the first name and the surname on their own ("Tom Riddle" also accepts "Tom" and "Riddle"). */
+async function aiAsk(system, user, maxTokens = 6000) {
   let out = '';
+  if (PROVIDER === 'openai') {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
+      body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+    const r = await res.json().catch(() => ({})); out = (r.choices?.[0]?.message?.content || '').trim();
+  } else {
+    const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(60000), headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }) });
+    const r = await res.json().catch(() => ({})); out = (Array.isArray(r.content) ? r.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
+  }
+  const a = out.indexOf('['), b = out.lastIndexOf(']');
+  return JSON.parse(out.slice(a, b + 1));
+}
+const cleanStr = (v, n) => String(v == null ? '' : v).replace(/[\n\r]+/g, ' ').trim().slice(0, n);
+async function aiTranslateAnswers(list) {
+  const system = 'You help a movie-quiz site accept every reasonable answer. For EACH numbered input (the correct answer: a title, character, person, object or ordinary word) return the extra answers a player might type: (1) the English, Russian (Cyrillic) and Uzbek (Latin script, e.g. o‘, g‘, sh, ch) equivalents, real translations or the widely used local name only; (2) ONLY if the input is the full name of a person or fictional character, also the first name alone and the surname alone (for example "Tom Riddle" gives "Tom" and "Riddle"; "Harry Potter" gives "Harry" and "Potter") plus a well-known nickname or title such as "Lord Voldemort"; never give parts of film, book or object titles ("Iron Man" must not give "Man"), and never give a part shorter than 3 letters. Never repeat the input itself. If there is nothing to add use an empty array. Reply with ONLY a JSON array: one array of strings per input, same order, at most 8 strings each, no comments.';
   try {
-    if (PROVIDER === 'openai') {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
-        body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: 4000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
-      const r = await res.json().catch(() => ({})); out = (r.choices?.[0]?.message?.content || '').trim();
-    } else {
-      const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(40000), headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, system, messages: [{ role: 'user', content: user }] }) });
-      const r = await res.json().catch(() => ({})); out = (Array.isArray(r.content) ? r.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
-    }
-    const a = out.indexOf('['), b = out.lastIndexOf(']');
-    const arr = JSON.parse(out.slice(a, b + 1));
+    const arr = await aiAsk(system, list.map((a, i) => (i + 1) + '. ' + a).join('\n'));
     if (!Array.isArray(arr) || arr.length !== list.length) return null;
-    return arr.map(x => (Array.isArray(x) ? x : []).map(v => String(v || '').replace(/[|\n\r]/g, ' ').trim()).filter(v => v && v.length <= 80).slice(0, 4));
+    return arr.map(x => (Array.isArray(x) ? x : []).map(v => cleanStr(v, 80).replace(/\|/g, ' ')).filter(Boolean).slice(0, 8));
   } catch (e) { console.error('translate-answers failed:', e.message); return null; }
 }
+async function aiTranslateQuestions(list) {
+  const system = 'You translate quiz questions for a movie, TV and cartoon quiz site. Each numbered input is a question or clue written in Uzbek, Russian or English (it may be written in Latin or Cyrillic Uzbek). Return its translation into all three languages: Uzbek in Latin script, Russian, and English. Keep titles, character names and quoted lines recognisable (use the usual local spelling of names, for example Russian "Гарри Поттер", Uzbek "Garri Potter" or the original), keep the meaning and the amount of detail exactly, add no hints and never reveal the answer. Reply with ONLY a JSON array of objects {"uz":"...","ru":"...","en":"..."}, same order as the inputs, no comments.';
+  try {
+    const arr = await aiAsk(system, list.map((a, i) => (i + 1) + '. ' + a).join('\n'), 8000);
+    if (!Array.isArray(arr) || arr.length !== list.length) return null;
+    return arr.map(o => ({ uz: cleanStr(o && o.uz, 500), ru: cleanStr(o && o.ru, 500), en: cleanStr(o && o.en, 500) }));
+  } catch (e) { console.error('translate-questions failed:', e.message); return null; }
+}
 app.post('/api/translate-answers', needUser, wrap(async (req, res) => {
-  if (!allow('tra:' + req.user.uid, 30, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
-  const list = (Array.isArray(req.body?.answers) ? req.body.answers : []).slice(0, 120).map(x => String(x || '').slice(0, 120).trim());
+  if (!allow('tra:' + req.user.uid, 60, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const list = (Array.isArray(req.body?.answers) ? req.body.answers : []).slice(0, 120).map(x => cleanStr(x, 120));
   if (!list.length || !AI_KEY) return res.json({ ok: false, tr: list.map(() => []) });
   const tr = await aiTranslateAnswers(list);
   res.json(tr ? { ok: true, tr } : { ok: false, tr: list.map(() => []) });
+}));
+app.post('/api/translate-questions', needUser, wrap(async (req, res) => {
+  if (!allow('trq:' + req.user.uid, 60, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const list = (Array.isArray(req.body?.questions) ? req.body.questions : []).slice(0, 60).map(x => cleanStr(x, 500));
+  if (!list.length || !AI_KEY) return res.json({ ok: false, tr: list.map(() => null) });
+  const tr = await aiTranslateQuestions(list);
+  res.json(tr ? { ok: true, tr } : { ok: false, tr: list.map(() => null) });
+}));
+
+/* Hints (v43): a small clue about the answer, shown to a player after a wrong try. Written by the AI when a collection is saved (or translated
+   from the clue the author typed). It must never contain the answer, a part of it, a letter count or a number: every clue is checked here. */
+const hintNorm = v => String(v || '').toLowerCase().replace(/[\u2018\u2019\u02BB\u02BC`']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function hintLeaks(hint, answers) {
+  const h = hintNorm(hint);
+  if (!h) return true;
+  if (/\d/.test(hint)) return true;                                            // no numbers, no "5 letters", no years
+  if (/\b(first letter|starts? with|begins? with|ends? with|letters?|syllables?)\b|букв|слог|начина(ет|ю)|harf|boshlan/i.test(hint)) return true;   // no "starts with ...", no letter counts
+  const padded = ' ' + h + ' ';
+  for (const a of answers) {
+    for (const v of String(a || '').split('|')) {
+      const vn = hintNorm(v.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' '));
+      if (vn.length >= 3 && padded.includes(' ' + vn + ' ')) return true;      // the whole answer
+      for (const tok of vn.split(' ')) if (tok.length >= 4 && h.includes(tok)) return true;   // a word of the answer (also inside longer words, e.g. endings)
+    }
+  }
+  return false;
+}
+async function aiMakeHints(list) {
+  const system = 'You write HINTS for a movie / TV / cartoon quiz. Every numbered input has: R = the round (1 warm-up, 2 picture, 3 music, 4 actor photo, 5 character + object, 6 quote), Q = the question the player sees, A = the correct answer (secret), optionally B = a second secret answer, and optionally H = a clue the quiz author already wrote. ' +
+    'For EACH input write ONE small hint that is shown only AFTER the player answered wrongly. Rules: (1) the hint must be about the ANSWER and genuinely help to think of it, but stay a little hard: a fact, a connection, a famous moment, the world or the era around it; it must not be a simple rephrase of the question. ' +
+    '(2) NEVER write the answer, any word of the answer, a nickname or translation of it, the first letter, the number of letters or words, rhymes with it, or ANY digit or number (write no years, no counts, no "2nd"). (3) At most 14 words, one sentence, natural and friendly, no quotation of the answer. ' +
+    '(4) If H is given, keep its meaning and only translate and polish it (still obeying rules 2-3). Otherwise invent the hint yourself. (5) Write the hint in three languages: Uzbek in Latin script (use o‘ g‘ sh ch), Russian, and English; the three must say the same thing, naturally, not word by word. ' +
+    'Reply with ONLY a JSON array with one object per input, in order: [{"uz":"...","ru":"...","en":"..."}, ...]';
+  const body = list.map((x, i) => `${i + 1}. R=${(+x.c || 0) + 1} | Q=${x.q} | A=${x.a}${x.b ? ' | B=' + x.b : ''}${x.h ? ' | H=' + x.h : ''}`).join('\n');
+  const arr = await aiAsk(system, body, 8000);
+  if (!Array.isArray(arr) || arr.length !== list.length) return null;
+  return arr.map(o => ({ uz: cleanStr(o && o.uz, 220), ru: cleanStr(o && o.ru, 220), en: cleanStr(o && o.en, 220) }));
+}
+async function makeHintsChecked(list) {
+  const out = list.map(() => ({ uz: '', ru: '', en: '' }));
+  let todo = list.map((_, i) => i);
+  for (let round = 0; round < 2 && todo.length; round++) {                // one retry for the clues that leaked
+    let res = null;
+    try { res = await aiMakeHints(todo.map(i => list[i])); } catch (e) { console.error('make-hints failed:', e.message); }
+    if (!res) break;
+    const bad = [];
+    todo.forEach((i, k) => {
+      const answers = [list[i].a, list[i].b];
+      let leaked = false;
+      for (const l of ['uz', 'ru', 'en']) { if (hintLeaks(res[k][l], answers)) { leaked = true; out[i][l] = ''; } else out[i][l] = res[k][l]; }
+      if (leaked) bad.push(i);
+    });
+    todo = bad;
+  }
+  return out;
+}
+app.post('/api/make-hints', needUser, wrap(async (req, res) => {
+  if (!allow('hint:' + req.user.uid, 40, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  const list = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 20).map(x => ({ c: Math.max(0, Math.min(5, +x?.c || 0)), q: cleanStr(x?.q, 500), a: cleanStr(x?.a, 300), b: cleanStr(x?.b, 300), h: cleanStr(x?.h, 300) }));
+  if (!list.length || !AI_KEY) return res.json({ ok: false, hints: list.map(() => null) });
+  const hints = await makeHintsChecked(list);
+  res.json({ ok: true, hints });
 }));
 
 // Automatic, translated movie news (Variety, Deadline, THR, IMDb News, Screen Daily) - see news.js
