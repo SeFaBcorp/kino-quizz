@@ -1,3 +1,20 @@
+## v48 (final clean package)
+Contains v44 to v47: rebus round, actors-in-one-image round, music timer after listening, timers in solo practice too, Uzbek `ey/ay` spelling, comma-separated alternative answers. Removed from the package: the duplicated nested project folder and the four old unused pages (`index.html`, `index (1).html`, `KinoQuiz_Cinema_Studio_v10/v11.html`). The live site is `public/index.html`; start with `npm install && npm start`.
+
+## v47 changes
+**Alternative answers use a comma.** Write extra accepted answers as `Tom Holland, Holland` (the old `Tom Holland | Holland` still works, and both can be mixed). Applies to the checker, the studio and Edit page hints, the bulk-paste hint, answer translation (saved back as `A, B`) and the server's hint safety check (`index.js`). Because a comma now splits answers, do not use a comma inside a single answer (write `Hello Dolly`, not `Hello, Dolly`). The `/` character is not a separator, so titles like `AC/DC` stay intact.
+
+## v46 changes
+**Uzbek spelling of English sounds.** The answer checker now treats the English "ay/ey" sound and a silent final "e" as the same, so `Jeyms` = `James`, `Jeyn` = `Jane`, `Jeyson` = `Jason`, `Jeyms Bond` = `James Bond`. Vowel-only differences such as `Jim` / `James` or `Tom` / `Tim` are still wrong. Logic: `kqDiph` in `kqVariantMatch`, `public/index.html`.
+
+## v45 changes
+**Timers in practice too.** Every solo attempt is now timed per question, not only the ranked first attempt: practice replays show the same countdown (question value, then round value, then default; `0` = no limit), and the music round still waits until the clip has been heard. Anti-cheat checks (no paste, page-leave count) stay ranked-only. Local friends games (2+ players) remain untimed. Logic: `kqTimerActive` and `kqRankBanner` in `public/index.html`.
+
+## v44 changes
+**Round 5 is now a rebus.** "Find the character and the object" is gone. Round 5 (key `rebus` in `CATS`) has one question, an optional rebus picture (or emojis written in the question) and ONE correct answer; alternatives are still written `A | B`. Old round-5 questions that were saved with a second answer (`answer2`) keep working and keep both boxes on their Edit page. Round 2 is unchanged (poster or scene).
+**Round 4:** show several actors in ONE image (a collage works, exactly 1 image per question); the answer is the movie or show they play in together. Studio texts, placeholders, AI hint and translation prompts and the bot's knowledge were updated to match.
+**Music round timer:** in a ranked attempt the timer no longer runs while the clip is playing for the first time. It starts when the clip has played once, when the player taps "I have listened, start the timer" (needed for YouTube / Spotify, where the page cannot hear the end), or after 90 seconds at the latest (`KQ_LISTEN_MAX`). Practice replays are still untimed.
+
 ## v43 changes
 **Hints.** After a wrong answer the player sees a small 💡 hint under the question (from the first wrong try; free, the same for everyone, ranked or practice). The hint is a clue about the answer, a little hard but helpful: never the answer, a part of it, a letter, a letter count or any number.
 - **Where it comes from:** each question has an optional *Hint* box in the studio and on the Edit page. If you leave it empty, the server (`POST /api/make-hints`, same AI key as the translations) writes one in Uzbek, Russian and English when the collection is saved; if you typed a clue it keeps your meaning and translates it. The player sees the hint in the interface language. All three translations are editable under *Hint translations* on the Edit page.
