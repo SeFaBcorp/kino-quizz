@@ -2164,6 +2164,7 @@ async function kqAddTranslations(items,status){
   todo.forEach(function(it){['answer','answer2'].forEach(function(k){var a=it[k];if(!a)return;a.split(/[|,]/).forEach(function(v){v=v.trim();if(v&&!/^\d+$/.test(v)&&!seen[v.toLowerCase()]){seen[v.toLowerCase()]=1;texts.push(v)}})})});
   var tr={};
   for(s=0;s<texts.length&&aOk;s+=60){var pt=texts.slice(s,s+60);r=await api.translateAnswers(pt);if(!r||!r.ok){aOk=false;break}pt.forEach(function(v,i){tr[v.toLowerCase()]=r.tr[i]||[]})}
+  if(!aOk||!qOk)toast(L('Avto-tarjima ishlamadi (AI kaliti yo‘q?). Muqobil javoblarni vergul bilan o‘zingiz yozing: O‘rgimchak odam, Spider-Man','Автоперевод не сработал (нет ключа AI?). Впишите варианты ответа через запятую сами: Человек-паук, Spider-Man','Auto-translation did not run (no AI key?). Add the other spellings yourself, separated by commas: Spider-Man, Человек-паук'),9000);
   if(aOk)todo.forEach(function(it){['answer','answer2'].forEach(function(k){
    if(!it[k])return;var have=it[k].split(/[|,]/).map(function(v){return v.trim()}).filter(Boolean),out=have.slice();
    have.forEach(function(v){(tr[v.toLowerCase()]||[]).forEach(function(x){if(!out.some(function(o){return answerMatches(x,o)}))out.push(x)})});

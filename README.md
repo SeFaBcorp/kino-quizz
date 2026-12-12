@@ -1,3 +1,9 @@
+## v50
+The real reason an AI call fails is now written to the server log. `translate-answers failed: ...`, `translate-questions failed: ...` and `make-hints failed: ...` now say e.g. `Anthropic HTTP 404 (model xyz): model not found` instead of the unhelpful `Unexpected end of JSON input`.
+
+## v49
+When the server cannot translate answers (no AI key on the server, or the AI call fails), saving a collection now shows a warning toast telling the author to type the other spellings by hand (`Spider-Man, Человек-паук`). Before, it failed silently. Check `https://YOUR-SITE/api/status`: it must show `"ai":true`.
+
 ## v48 (final clean package)
 Contains v44 to v47: rebus round, actors-in-one-image round, music timer after listening, timers in solo practice too, Uzbek `ey/ay` spelling, comma-separated alternative answers. Removed from the package: the duplicated nested project folder and the four old unused pages (`index.html`, `index (1).html`, `KinoQuiz_Cinema_Studio_v10/v11.html`). The live site is `public/index.html`; start with `npm install && npm start`.
 

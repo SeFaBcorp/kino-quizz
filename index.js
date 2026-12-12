@@ -852,17 +852,21 @@ async function ai(chatId, text, lang) {
    interface language, and (b) turns every answer into a list of accepted answers: translations plus, for a person's or character's name,
    the first name and the surname on their own ("Tom Riddle" also accepts "Tom" and "Riddle"). */
 async function aiAsk(system, user, maxTokens = 6000) {
-  let out = '';
+  let out = '', why = '';
   if (PROVIDER === 'openai') {
     const res = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + AI_KEY },
       body: JSON.stringify({ model: E.OPENAI_MODEL, max_completion_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
     const r = await res.json().catch(() => ({})); out = (r.choices?.[0]?.message?.content || '').trim();
+    if (!out) why = 'OpenAI HTTP ' + res.status + ': ' + (r.error?.message || JSON.stringify(r).slice(0, 300));
   } else {
+    const model = E.AI_MODEL || 'claude-sonnet-5-5';
     const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(60000), headers: { 'content-type': 'application/json', 'x-api-key': AI_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: E.AI_MODEL || 'claude-sonnet-5-5', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }) });
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }) });
     const r = await res.json().catch(() => ({})); out = (Array.isArray(r.content) ? r.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
+    if (!out) why = 'Anthropic HTTP ' + res.status + ' (model ' + model + '): ' + (r.error?.message || ('stop_reason=' + r.stop_reason + ' ' + JSON.stringify(r).slice(0, 300)));
   }
   const a = out.indexOf('['), b = out.lastIndexOf(']');
+  if (a < 0 || b < a) throw new Error(why || ('the AI answered without a JSON list: ' + out.slice(0, 200)));
   return JSON.parse(out.slice(a, b + 1));
 }
 const cleanStr = (v, n) => String(v == null ? '' : v).replace(/[\n\r]+/g, ' ').trim().slice(0, n);
