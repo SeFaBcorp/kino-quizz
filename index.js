@@ -956,6 +956,31 @@ app.post('/api/make-hints', needUser, wrap(async (req, res) => {
   res.json({ ok: true, hints });
 }));
 
+/* Quiz studio: "Write questions for me". Owners and admins only; the author checks the drafts before publishing. */
+const ROUND_BRIEF = [
+  'warm-up: short general-knowledge questions with one short answer',
+  'picture round: the player sees a poster or scene added by the author; the answer is the movie or show, the question asks to name it',
+  'music round: the player hears a soundtrack added by the author; the answer is a movie or show with well-known music',
+  'actors round: the player sees one picture of several actors added by the author; the answer is a movie they all play in; name those actors in the question',
+  'rebus: the question is a short line followed by emojis that spell out a movie, character or object; the answer is that word or title',
+  'quotes: the question is a short famous movie line in quotation marks (under 12 words) plus "Which movie?"; the answer is the movie'];
+app.post('/api/generate-questions', needUser, wrap(async (req, res) => {
+  const role = ((await db.doc('users/' + req.user.uid).get()).data() || {}).role;
+  if (role !== 'owner' && role !== 'admin') return res.status(403).json({ code: 'admins', error: 'admins only' });
+  if (!allow('gen:' + req.user.uid, 30, 600e3)) return res.status(429).json({ code: 'rate', error: 'Too many requests' });
+  if (!AI_KEY) return res.json({ ok: false, items: [] });
+  const b = req.body || {}, round = Math.max(0, Math.min(5, +b.round || 0)), count = Math.max(1, Math.min(10, +b.count || 5));
+  const lang = b.lang === 'uz' ? 'Uzbek (Latin script)' : b.lang === 'ru' ? 'Russian' : 'English';
+  const topic = cleanStr(b.topic, 100) || 'popular movies, series and cartoons';
+  const avoid = (Array.isArray(b.avoid) ? b.avoid : []).slice(0, 60).map(x => cleanStr(x, 80)).join('; ');
+  const system = 'You write questions for a movie / TV / cartoon quiz. Use only facts you are sure of. Each question has exactly one correct answer, and the question must not contain it. Reply with ONLY a JSON array: [{"q":"...","a":"..."}].';
+  try {
+    const arr = await aiAsk(system, `Write ${count} questions in ${lang}.\nTopic: ${topic}\nRound type: ${ROUND_BRIEF[round]}\nDo not reuse these answers or questions: ${avoid || 'none'}`);
+    const items = (Array.isArray(arr) ? arr : []).map(o => ({ q: cleanStr(o && o.q, 500), a: cleanStr(o && o.a, 200) })).filter(o => o.q && o.a).slice(0, count);
+    res.json({ ok: items.length > 0, items });
+  } catch (e) { console.error('generate-questions failed:', e.message); res.json({ ok: false, items: [] }); }
+}));
+
 // Automatic, translated movie news (Variety, Deadline, THR, IMDb News, Screen Daily) - see news.js
 const news = setupNews({ app, db, needUser, wrap, allow, provider: PROVIDER, key: AI_KEY, model: E.NEWS_AI_MODEL || E.AI_MODEL, openaiModel: E.NEWS_AI_MODEL || E.OPENAI_MODEL, env: E, onNew: stories => broadcastNews(stories) });
 

@@ -1,3 +1,8 @@
+## v51
+**Write questions for me.** Each round in the quiz studio has a box: type a topic, pick 3, 5 or 10, press *Write*. The drafts fill the question and answer boxes; check them, then add pictures or music where the round needs it. Owners and admins only (`POST /api/generate-questions`, same AI key as translations).
+**Question text is optional** in the picture, music and actors rounds (and in the rebus round when there is an image). A standard question is used.
+**New theme:** Wizard School · Harry Potter (Profile). Optional music file: `public/themes/music/wizard.mp3`.
+
 ## v50
 The real reason an AI call fails is now written to the server log. `translate-answers failed: ...`, `translate-questions failed: ...` and `make-hints failed: ...` now say e.g. `Anthropic HTTP 404 (model xyz): model not found` instead of the unhelpful `Unexpected end of JSON input`.
 

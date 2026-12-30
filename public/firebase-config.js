@@ -75,6 +75,7 @@ function kqBoot(){
   changeUsername:function(name){return call('/api/username','POST',{username:name})},
   translateQuestions:function(list){return call('/api/translate-questions','POST',{questions:list})},
   translateAnswers:function(list){return call('/api/translate-answers','POST',{answers:list})},
+  generateQuestions:function(body){return call('/api/generate-questions','POST',body)},
   makeHints:function(list){return call('/api/make-hints','POST',{items:list})},
   mediaInfo:function(url){return call('/api/media-info?url='+encodeURIComponent(url),'GET')},
   listAdmins:function(){return call('/api/admins','GET')},
