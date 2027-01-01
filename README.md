@@ -236,3 +236,10 @@ A collection must contain at least 15 questions before it can be saved. Answer c
 ### Rebus media uploads
 
 Round 5 (Rebus) accepts one uploaded image, video, or audio file per question, or a media URL. Media is required when saving a Rebus question. Uploads work in both the quiz creator and the Edit Collection screen; replacing an existing file is supported. The saved media is shown in solo quizzes and live rooms.
+
+## Latest gameplay improvements (2027-01-01)
+- Added an animated stage-transition screen whenever play moves from one quiz round/category to the next.
+- Added a clear Continue button on the transition screen; the next question starts only after the player presses it.
+- Added tap-to-zoom for image clues, with a full-screen viewer and Escape / close-button dismissal.
+- Added an expand control for uploaded video clues, opening a larger playback view.
+- Updated the live app entry point at `public/index.html`.
