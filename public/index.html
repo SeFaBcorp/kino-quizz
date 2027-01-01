@@ -2264,7 +2264,7 @@ function playView(){
  var answerField='<label class="answer-entry">'+(uz?'Javobingiz':ru?'Ваш ответ':'Your answer')+'<input id="answerinput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(p.answerValue||'')+'" placeholder="'+(it.answer2?(uz?'Qahramon va narsa (masalan: Tor, bolg‘a)':ru?'Персонаж и предмет (например: Тор, молот)':'Character and object (e.g. Thor, hammer)'):(it.cat===4?(uz?'Rebus javobini yozing':ru?'Введите ответ на ребус':'Type the rebus answer'):it.cat===3?(uz?'Aktyorlar birga o‘ynagan filmni yozing':ru?'Фильм, где они снялись вместе':'Movie they play in together'):(uz?'Javobni shu yerga yozing':ru?'Введите ответ здесь':'Type your answer here')))+'" '+(answered?'disabled':'')+' autocomplete="off"></label><span class="attempt-hint">'+(uz?'Har bir savol uchun 3 ta urinish. To‘g‘ri javob ochilmaydi.':ru?'Три попытки на вопрос. Правильный ответ не раскрывается.':'3 attempts per question · the correct answer is never revealed')+'</span>';
  var actions=answered?'<button class="btn primary" data-a="nextq">'+esc(p.i+1===p.items.length?t('finish'):t('next'))+'</button>':'<button class="btn primary" data-a="submitanswer">'+(uz?'Javobni tekshirish':ru?'Проверить ответ':'Check answer')+'</button>';
  var turnBanner=p.players&&p.players.length>1?'<div class="turn-banner"><span>🎮</span><div><small>'+(uz?'HOZIRGI NAVBAT':ru?'ТЕКУЩИЙ ХОД':'NOW PLAYING')+'</small><b>'+esc(p.players[p.playerIndex])+'</b></div><span class="badge">'+esc(S.activeLobby?S.activeLobby.code:'')+'</span></div>':'';
- return '<div class="stack'+(p.ranked?' kq-nocopy':'')+'">'+kqRankBanner(p)+'<div class="row between"><span class="lbl-up">'+esc(c.title)+'</span><span class="muted" style="font-variant-numeric:tabular-nums">'+(p.i+1)+' / '+p.items.length+'</span></div><div class="bar"><i style="width:'+((p.i+1)/p.items.length*100)+'%"></i></div>'+turnBanner+'<div class="card pad stack">'+media+'<span class="badge" style="align-self:flex-start">'+esc(t('c_'+CATS[it.cat]))+'</span><h2 style="font-family:var(--font-body);font-size:20px;line-height:1.45">'+esc(qText(it))+'</h2>'+answerField+feedback+'</div><div class="row">'+actions+'<button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
+ return '<div class="stack kq-play'+(p.ranked?' kq-nocopy':'')+'">'+kqRankBanner(p)+'<div class="row between"><span class="lbl-up">'+esc(c.title)+'</span><span class="muted" style="font-variant-numeric:tabular-nums">'+(p.i+1)+' / '+p.items.length+'</span></div><div class="bar"><i style="width:'+((p.i+1)/p.items.length*100)+'%"></i></div>'+turnBanner+'<div class="card pad stack">'+media+'<span class="badge" style="align-self:flex-start">'+esc(t('c_'+CATS[it.cat]))+'</span><h2 style="font-family:var(--font-body);font-size:20px;line-height:1.45">'+esc(qText(it))+'</h2>'+answerField+feedback+'</div><div class="row">'+actions+'<button class="btn" data-a="go" data-v="quiz">'+esc(t('back'))+'</button></div></div>';
 }
 
 /* ===== Fair rankings =====
@@ -3125,7 +3125,7 @@ function kqBar(){
   bar.addEventListener('click',function(e){var k=e.target.closest('[data-k16]');if(!k)return;var a=k.getAttribute('data-k16');
    if(a==='exit'){var tx=kqLeaveText(),b=kqBtns();kqSavePlay();kqAsk(tx[0],tx[1],b[1],b[0],function(){kqNow(function(){_go('quiz')})})}
    else if(a==='fs'){KQ16.fs?kqExitFS():kqEnterFS()}})}
- bar.innerHTML='<button type="button" class="kq-bar-btn" data-k16="exit" aria-label="'+esc(L('Chiqish','Выход','Exit'))+'">✕</button><div class="kq-bar-prog"><i style="width:'+pct+'%"></i></div><b>'+(p.i+1)+' / '+p.items.length+'</b>'+(KQ_FS_OK?'<button type="button" class="kq-bar-btn" data-k16="fs" aria-label="Full screen">'+(KQ16.fs?'🗗':'⛶')+'</button>':'');
+ bar.innerHTML='<button type="button" class="kq-bar-btn" data-k16="exit" aria-label="'+esc(L('Chiqish','Выход','Exit'))+'">✕</button><div class="kq-bar-prog"><i style="width:'+pct+'%"></i></div><b>'+(p.i+1)+' / '+p.items.length+'</b>'+(KQ_FS_OK?'<button type="button" class="kq-bar-btn" data-k16="fs" aria-label="Full screen">'+'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'+'</button>':'');
 }
 /* ---- resume a game that was interrupted ---- */
 function kqSavePlay(){
@@ -3574,4 +3574,22 @@ render();
 })();
 </script>
 
+<style>
+body.kq-typing .kq-play{gap:8px}
+body.kq-typing .kq-play>.row.between,body.kq-typing .kq-play>.bar,body.kq-typing .kq-play>.turn-banner,body.kq-typing .kq-play .card>.badge{display:none}
+body.kq-typing .kq-play .kq-rankbar{padding:6px 12px;font-size:12px}
+body.kq-typing .kq-play>.card{padding:12px;gap:8px;scroll-margin-top:90px}
+body.kq-typing .kq-play h2{font-size:16px!important;line-height:1.35!important;margin:0}
+body.kq-typing .kq-play .quiz-media-item img,body.kq-typing .kq-play .quiz-media-item video{max-height:18vh;width:auto;max-width:100%;margin:auto}
+body.kq-typing .kq-play #answerinput{font-size:16px;min-height:44px}
+</style>
+<script>
+(function(){
+ function typing(){var a=document.activeElement;return !!a&&a.id==='answerinput'&&matchMedia('(pointer:coarse),(max-width:760px)').matches}
+ function fit(){var c=document.querySelector('.kq-play>.card');if(c&&typing())c.scrollIntoView({block:'start'})}
+ document.addEventListener('focusin',function(){if(typing()){document.body.classList.add('kq-typing');setTimeout(fit,300)}});
+ document.addEventListener('focusout',function(){setTimeout(function(){if(!typing())document.body.classList.remove('kq-typing')},250)});
+ if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+})();
+</script>
 </body></html>
