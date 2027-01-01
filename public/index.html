@@ -1936,7 +1936,7 @@ function collCard(c){
 }
 function bulkBox(i){
  var hasMedia=(i>=1&&i<=4);
- return '<details class="bulk-box"><summary>⚡ '+L('Ko‘p savolni birdan qo‘shish','Вставить много вопросов сразу','Paste many questions at once')+'</summary><p class="media-help">'+L('Har bir qatorga bitta savol: Savol => Javob'+(hasMedia?' => havola (ixtiyoriy)':''),'Одна строка — один вопрос: Вопрос => Ответ'+(hasMedia?' => ссылка (необязательно)':''),'One line per question: Question => Answer'+(hasMedia?' => media link (optional)':''))+'. '+L('Muqobil javob: Javob1, Javob2. Jadvaldan (Excel) nusxalash ham mumkin.','Варианты ответа: Ответ1, Ответ2. Можно вставить из Excel.','Alternatives: Answer1, Answer2. You can also paste from Excel.')+'</p><textarea class="bulk-text" id="bulk-'+i+'" rows="5" placeholder="Who directed Inception? => Christopher Nolan\nSpider-Man actor? => Tom Holland, Holland"></textarea><button type="button" class="btn sm primary" data-a="bulkadd" data-v="'+i+'">＋ '+L('Savollarni qo‘shish','Добавить вопросы','Add these questions')+'</button></details>';
+ return '<details class="bulk-box"><summary>⚡ '+L('Ko‘p savolni birdan qo‘shish','Вставить много вопросов сразу','Paste many questions at once')+'</summary><p class="media-help">'+L('Har bir qatorga bitta savol. Format: O‘zbekcha savol || Русский вопрос => O‘zbekcha javob || Ответ по-русски => 4 yoki undan ko‘p muqobil javob.','Одна строка — один вопрос. Формат: Вопрос по-узбекски || Русский вопрос => Ответ по-узбекски || Ответ по-русски => 4 или более альтернатив.','One question per line. Format: Uzbek question || Russian question => Uzbek answer || Russian answer => 4 or more accepted alternatives.')+' '+L('Excel jadvalidan ham nusxalashingiz mumkin.','Можно также вставить из таблицы Excel.','You can also paste from an Excel sheet.')+'</p><textarea class="bulk-text" id="bulk-'+i+'" rows="7" placeholder="Garri Potter kim tomonidan yozilgan? || Кто написал Гарри Поттера? => J. K. Rouling || Дж. К. Роулинг => J.K. Rowling, Джоан Роулинг, Joan Rowling, Джоан Кэтлин Роулинг"></textarea><button type="button" class="btn sm primary" data-a="bulkadd" data-v="'+i+'">＋ '+L('Savollarni qo‘shish','Добавить вопросы','Add these questions')+'</button></details>';
 }
 function aiBox(i){
  return '<div class="ai-box"><b>✨ '+L('Savollarni AI yozsin','Пусть вопросы напишет ИИ','Write questions for me')+'</b><div class="ai-row"><input type="text" class="ai-topic" id="ai-topic-'+i+'" maxlength="100" placeholder="'+L('Mavzu, masalan: Harry Potter','Тема, например: Гарри Поттер','Topic, e.g. Harry Potter')+'" aria-label="'+L('Mavzu','Тема','Topic')+'"><select id="ai-n-'+i+'" aria-label="'+L('Savollar soni','Количество вопросов','Number of questions')+'"><option>3</option><option selected>5</option><option>10</option></select><button type="button" class="btn sm primary" data-a="aigen" data-v="'+i+'">'+L('Yozish','Написать','Write')+'</button></div><p class="media-help">'+L('Nashr qilishdan oldin har bir javobni tekshiring.','Проверьте каждый ответ перед публикацией.','Check every answer before you publish.')+(i>=1&&i<=3?' '+L('Rasm yoki musiqani o‘zingiz qo‘shasiz.','Картинку или музыку добавьте сами.','You still add the picture or music.'):'')+'</p></div>';
@@ -1977,15 +1977,15 @@ function roundQuestion(i,j){
  var answerHint=i===3?(uz?'Aktyorlar birga o‘ynagan film yoki serial nomi':ru?'Фильм или сериал, где они снялись вместе':'Movie / show they play in together'):i===4?(uz?'Rebusning javobi (masalan: Temir odam)':ru?'Ответ на ребус (например: Железный человек)':'Answer of the rebus (e.g. Iron Man)'):(uz?'Javobni kiriting':ru?'Введите ответ':'Enter the answer');
  var media='';
  if(i===3){media='<div class="media-slots"><p class="media-help">'+(uz?'4-bosqich: bitta rasmda (kollaj) bir nechta aktyor bo‘lsin. O‘yinchi ular birga o‘ynagan filmni topadi. Har bir savolga aynan 1 ta rasm.':ru?'Раунд 4: на одном изображении (коллаже) несколько актёров. Игрок находит фильм, где они снялись вместе. Ровно 1 изображение на вопрос.':'Round 4: put several actors in ONE image (a collage works). Players find the movie they play in together. Exactly 1 image per question.')+'</p>'+mediaSlot(i,j,0,(uz?'Rasm':ru?'Изображение':'Image'),true)+'</div>'}
- else if(i===4){media='<div class="media-slots"><p class="media-help">'+(uz?'5-bosqich: REBUS. Rebus rasmini yuklang (yoki savol matniga emoji yozing) va bitta to‘g‘ri javobni kiriting.':ru?'Раунд 5: РЕБУС. Загрузите картинку-ребус (или напишите ребус эмодзи в вопросе) и укажите один правильный ответ.':'Round 5: REBUS. Upload the rebus picture (or write it with emojis in the question) and enter the single correct answer.')+'</p>'+mediaSlot(i,j,0,(uz?'Rebus rasmi (ixtiyoriy)':ru?'Картинка-ребус (необязательно)':'Rebus image (optional)'))+'</div>'}
+ else if(i===4){media='<div class="media-slots rebus-media"><p class="media-help">'+(uz?'5-bosqich: REBUS. Har bir savolga rebus rasmini yoki media faylini yuklang. Faylni tanlang yoki havola kiriting — saqlashdan oldin yuklanishini kuting.':ru?'Раунд 5: РЕБУС. Для каждого вопроса загрузите картинку или медиафайл с ребусом. Выберите файл или вставьте ссылку и дождитесь окончания загрузки перед сохранением.':'Round 5: REBUS. Add a rebus image or media file to every question. Choose a file or paste a link, then wait for the upload to finish before saving.')+'</p>'+mediaSlot(i,j,0,(uz?'Rebus media fayli *':ru?'Медиафайл ребуса *':'Rebus media file *'))+'<small class="media-help">'+(uz?'Rasm, video yoki audio fayl; har bir savolga bittadan.':ru?'Изображение, видео или аудио; один файл на вопрос.':'Image, video or audio; one file per question.')+'</small></div>'}
  else if(i===1||i===2){
   var ml=i===1?(uz?'Poster / sahna rasmi URL':ru?'URL постера или кадра':'Poster / scene image URL'):(i===2?(uz?'YouTube yoki Spotify havolasi (yoki audio fayl URL)':ru?'Ссылка YouTube или Spotify (или URL аудиофайла)':'YouTube or Spotify link (or direct audio file URL)'):'');
   var ph=i===2?'https://youtu.be/...  or  https://open.spotify.com/track/...':'https://...';
   media='<label class="media-field">'+ml+'<input type="url" name="media'+i+'_'+j+'" placeholder="'+ph+'" inputmode="url"></label><label class="media-field">'+(uz?'Yoki fayl yuklang':ru?'Или загрузите файл':'Or upload a file')+'<input type="file" name="upload'+i+'_'+j+'" accept="'+(i===1?'image/*':'audio/*')+'"></label>'+(i===2?'<p class="media-help">'+(uz?'YouTube va Spotify player savol ichida ko‘rinadi. Spotify track, album yoki playlist havolasini qo‘ying.':ru?'Проигрыватель YouTube и Spotify появится прямо в вопросе. Вставьте ссылку на трек, альбом или плейлист Spotify.':'YouTube and Spotify players appear inside the question. Paste a Spotify track, album or playlist link.')+'</p>':'');
  }
- return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+qlabel+(i>=1&&i<=4?' <small class="muted">('+L('bo‘sh qoldirsa bo‘ladi','можно не заполнять','can be left empty')+')</small>':'')+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'"></textarea></label>'+media+'<label>'+alabel+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" autocomplete="off"></label>'+'<label>💡 '+(uz?'Maslahat (ixtiyoriy; bo‘sh = avtomatik yaratiladi)':ru?'Подсказка (необязательно; пусто = создаётся автоматически)':'Hint (optional; empty = made automatically)')+'<input type="text" name="h'+i+'_'+j+'" placeholder="'+(uz?'Javobga ishora, lekin javobni aytmasdan':ru?'Намёк на ответ, но без самого ответа':'A clue about the answer, without giving it away')+'" autocomplete="off"></label>'+'<p class="media-help">'+(uz?'Muqobil javoblar uchun vergul qo‘ying, masalan: Garri Potter, Harry Potter':ru?'Для альтернативных ответов ставьте запятую, например: Гарри Поттер, Harry Potter':'Separate alternatives with a comma, e.g. Spider-Man, Человек-паук. Typos, Latin/Cyrillic spelling (Harry = Гарри = Xarri), spacing and number forms (2 = II = two) are accepted automatically, and when you save, the server adds English / Russian / Uzbek translations of every answer (voqelik = reality = реальность).')+'</p></div>';
+ return '<div class="round-question"><div class="row between"><h4>'+(uz?'SAVOL':ru?'ВОПРОС':'QUESTION')+' '+String(j+1).padStart(2,'0')+'</h4><button class="btn sm danger" type="button" data-a="removeroundq" data-v="'+i+'" aria-label="'+remove+'">'+remove+'</button></div><label>'+L('Savol (o‘zbekcha)','Вопрос (по-узбекски)','Question (Uzbek)')+'<textarea name="q'+i+'_'+j+'" placeholder="'+prompts[i]+'"></textarea></label><label>'+L('Savol (ruscha)','Вопрос (по-русски)','Question (Russian)')+'<textarea name="qru'+i+'_'+j+'" placeholder="Вопрос по-русски"></textarea></label>'+media+'<label>'+L('Asosiy javob (o‘zbekcha)','Основной ответ (узбекский)','Main answer (Uzbek)')+'<input type="text" name="answer'+i+'_'+j+'" placeholder="'+answerHint+'" autocomplete="off"></label><label>'+L('Javob (ruscha)','Ответ (по-русски)','Answer (Russian)')+'<input type="text" name="answerRu'+i+'_'+j+'" placeholder="Правильный ответ" autocomplete="off"></label><label>'+L('Kamida 4 ta muqobil javob (vergul bilan)','Не менее 4 альтернативных ответов (через запятую)','At least 4 alternative answers (comma-separated)')+'<input type="text" name="alts'+i+'_'+j+'" placeholder="Harry Potter, Гарри Поттер, Xarri Potter, Гарри Поттэр" autocomplete="off"></label>'+'<label>💡 '+(uz?'Maslahat (ixtiyoriy; bo‘sh = avtomatik yaratiladi)':ru?'Подсказка (необязательно; пусто = создаётся автоматически)':'Hint (optional; empty = made automatically)')+'<input type="text" name="h'+i+'_'+j+'" placeholder="'+(uz?'Javobga ishora, lekin javobni aytmasdan':ru?'Намёк на ответ, но без самого ответа':'A clue about the answer, without giving it away')+'" autocomplete="off"></label>'+'<p class="media-help">'+L('Tizim o‘zbek lotin/kirill, rus kirill va ingliz klaviaturasida yozilgan variantlarni ham tekshiradi.','Система распознаёт узбекскую латиницу/кириллицу, русский кириллический и варианты, набранные на английской раскладке.','The checker accepts Uzbek Latin/Cyrillic, Russian Cyrillic and common English-keyboard transliterations.')+'</p></div>';
 }
-function renumberRound(box,ri){Array.prototype.forEach.call(box.querySelectorAll('.round-question'),function(card,j){var h4=card.querySelector('h4');h4.textContent=h4.textContent.replace(/\d+\s*$/,String(j+1).padStart(2,'0'));card.querySelectorAll('[name]').forEach(function(el){var m=el.name.match(new RegExp('^(q|media|upload|answerb|answer)'+ri+'_\\d+(?:_(\\d+))?$'));if(m)el.name=m[1]+ri+'_'+j+(m[2]!==undefined?'_'+m[2]:'')});var add=card.querySelector('[data-a=addactorslot]');if(add)add.dataset.v=String(j)})}
+function renumberRound(box,ri){Array.prototype.forEach.call(box.querySelectorAll('.round-question'),function(card,j){var h4=card.querySelector('h4');h4.textContent=h4.textContent.replace(/\d+\s*$/,String(j+1).padStart(2,'0'));card.querySelectorAll('[name]').forEach(function(el){var m=el.name.match(new RegExp('^(qru|q|media|upload|answerRu|alts|answerb|answer)'+ri+'_\\d+(?:_(\\d+))?$'));if(m)el.name=m[1]+ri+'_'+j+(m[2]!==undefined?'_'+m[2]:'')});var add=card.querySelector('[data-a=addactorslot]');if(add)add.dataset.v=String(j)})}
 
 function supportHandle(raw){var v=String(raw||SUPPORT_USER).trim().replace(/^@/,'');var m=v.match(/(?:https?:\/\/)?(?:www\.)?t\.me\/([A-Za-z0-9_]+)/i);if(m)v=m[1];return /^[A-Za-z0-9_]{5,32}$/.test(v)?v:SUPPORT_USER}
 function telegramAppUrl(text){var h=supportHandle(S.bot||SUPPORT_USER);return 'tg://resolve?domain='+h+(text?'&text='+encodeURIComponent(text):'')}
@@ -2154,13 +2154,15 @@ function kqVariantMatch(input,variant){
  return false;
 }
 /* Alternatives are written "A, B" (a "|" also works); a bracket note such as "Tom Holland (Spider-Man)" may be left out by the player. */
+var KQ_EN_RU_KEYS='`qwertyuiop[]asdfghjkl;\'zxcvbnm,./',KQ_RU_KEYS='ёйцукенгшщзхъфывапролджэячсмитьбю.';
+function kqLayoutVariants(value){var s=String(value||'').toLowerCase(),out=[s],a='',b='';for(var i=0;i<s.length;i++){var ix=KQ_EN_RU_KEYS.indexOf(s[i]);a+=ix>=0?(KQ_RU_KEYS[ix]||s[i]):s[i];var iy=KQ_RU_KEYS.indexOf(s[i]);b+=iy>=0?(KQ_EN_RU_KEYS[iy]||s[i]):s[i]}if(a!==s)out.push(a);if(b!==s)out.push(b);return out}
 function answerMatches(input,answer){
- if(!String(input||'').trim())return false;
+ if(!String(input||'').trim())return false;var typed=kqLayoutVariants(input);
  return String(answer||'').split(/[|,]/).some(function(v){
   v=v.trim();if(!v)return false;
-  if(kqVariantMatch(input,v))return true;
+  if(typed.some(function(x){return kqVariantMatch(x,v)}))return true;
   var bare=v.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g,' ').trim();
-  return bare&&bare!==v?kqVariantMatch(input,bare):false;
+  return bare&&bare!==v?typed.some(function(x){return kqVariantMatch(x,bare)}):false;
  });
 }
 /* On save the server translates every NEW or CHANGED question into Uzbek / Russian / English (stored as q.qi, shown in the player's interface language)
@@ -2197,7 +2199,7 @@ async function kqAddTranslations(items,status){
    for(s=0;s<todo.length&&qOk;s+=30){
     var part=todo.slice(s,s+30);r=await api.translateQuestions(part.map(function(it){return it.q}));
     if(!r||!r.ok){qOk=false;break}
-    part.forEach(function(it,i){var o=r.tr[i];if(o&&(o.uz||o.ru||o.en))it.qi={uz:o.uz||'',ru:o.ru||'',en:o.en||''}})
+    part.forEach(function(it,i){var o=r.tr[i];if(o&&(o.uz||o.ru||o.en))it.qi={uz:it.qi&&it.qi.uz||o.uz||it.q,ru:it.qi&&it.qi.ru||o.ru||'',en:it.qi&&it.qi.en||o.en||''}})
    }
   }
   var texts=[],seen={};
@@ -2356,7 +2358,7 @@ function edCard(it,i,k){
  var cur=(it.media||(it.mediaItems&&it.mediaItems[0]&&(it.mediaItems[0].ref||it.mediaItems[0].src))||'');if(cur&&typeof cur==='object')cur=cur.ref||'';
  var curTxt=cur?(/^(data:|idb:)/.test(cur)?L('yuklangan fayl','загруженный файл','uploaded file'):String(cur).slice(0,70)):'';
  var needs=(i===1||i===2||i===3)&&isNew;
- var mediaField=i>=1&&i<=4?'<label class="media-field">'+esc(L('Media havolasi','Ссылка на медиа','Media link'))+(curTxt?' <small class="muted">('+esc(L('hozir: ','сейчас: ','now: ')+curTxt)+' · '+esc(L('bo‘sh qoldirsangiz o‘zgarmaydi','пусто = без изменений','leave empty to keep'))+')</small>':(needs?' *':''))+'<input type="url" name="media" placeholder="https://..." inputmode="url"></label>':'';
+ var mediaField=i>=1&&i<=4?'<div class="media-field"><label>'+esc(L('Media havolasi','Ссылка на медиа','Media link'))+(curTxt?' <small class="muted">('+esc(L('hozir: ','сейчас: ','now: ')+curTxt)+' · '+esc(L('bo‘sh qoldirsangiz o‘zgarmaydi','пусто = без изменений','leave empty to keep'))+')</small>':(needs?' *':''))+'<input type="url" name="media" placeholder="https://..." inputmode="url"></label>'+(i===4?'<label>'+esc(L('Yoki yangi rebus media faylini yuklang','Или загрузите новый медиафайл ребуса','Or upload a new rebus media file'))+'<input type="file" name="mediafile" accept="image/*,video/*,audio/*"></label><p class="media-help">'+esc(L('Yangi fayl tanlasangiz, u avvalgi media o‘rnini bosadi. Yuklanish tugashini kuting.','Если выбрать новый файл, он заменит прежнее медиа. Дождитесь окончания загрузки.','A new file replaces the existing media. Wait for its upload to finish.'))+'</p>':'')+'</div>':'';
  var ans2=(i===4&&it.answer2)?'<label>'+esc(L('Narsa (2-javob)','Предмет (2-й ответ)','Object (2nd answer)'))+'<input type="text" name="answerb" value="'+esc(it.answer2||'')+'"></label>':'';
  return '<div class="card pad stack ed-q" data-cat="'+i+'" data-k="'+k+'" data-hash="'+esc(it.th||'')+'" data-q0="'+esc(q)+'" data-a0="'+esc(a)+'" data-b0="'+esc(it.answer2||'')+'" data-h0="'+esc(it.h||'')+'" data-hs="'+esc(it.hs||'')+'">'+
   '<div class="row between"><b>'+esc(L('Savol','Вопрос','Question'))+'</b><button type="button" class="btn sm danger" data-a="edq-del">'+esc(L('Olib tashlash','Удалить','Remove'))+'</button></div>'+
@@ -2394,12 +2396,15 @@ async function edSave(btn){
     var k=card.getAttribute('data-k'),base=k!==''?S.edit.items[+k]:null;
     var it={cat:i,q:q,answer:a,media:base?(base.media||''):'',mediaItems:base?(base.mediaItems||[]):[]};if(i===4&&b)it.answer2=b;
     var tv=g('t');if(tv!==''&&!isNaN(Number(tv)))it.t=Math.max(0,Math.min(900,Math.round(Number(tv))));var hv=g('h');if(hv)it.h=hv;
-    var url=g('media');
-    if(url&&i>=1&&i<=4){
+    var url=g('media'),mediaFileInput=card.querySelector('[name="mediafile"]'),mediaFile=mediaFileInput&&mediaFileInput.files&&mediaFileInput.files[0];
+    if(url&&mediaFile)throw new Error(L('Media uchun havola yoki fayldan faqat bittasini tanlang.','Выберите либо ссылку, либо файл медиа.','Choose either a media link or a file, not both.'));
+    if(mediaFile){var editedUpload=await uploadedValue(mediaFileInput,mediaFile);it.media='';it.mediaItems=[editedUpload]}
+    else if(url&&i>=1&&i<=4){
      if(i===1)it.media=(await smartMedia(url,true)).ref;else if(i===2)it.media=normalizeMediaUrl(url);else it.mediaItems=[await smartMedia(url)];
     }else if(!base||(!it.media&&!(it.mediaItems&&it.mediaItems.length))){
      if(i===1||i===2)throw new Error(L('Media havolasi kerak: ','Нужна ссылка на медиа: ','A media link is needed: ')+q.slice(0,40));
      if(i===3)throw new Error(L('4-bosqich uchun rasm havolasi kerak: ','Для 4-го раунда нужна ссылка на изображение: ','Round 4 needs an image link: ')+q.slice(0,40));
+     if(i===4)throw new Error(L('5-bosqichdagi har bir rebusga media fayl yuklang yoki havola kiriting: ','Для каждого ребуса в 5-м раунде загрузите медиафайл или вставьте ссылку: ','Upload a media file or add a link for every Rebus question in Round 5: ')+q.slice(0,40));
     }
     var same=card.getAttribute('data-q0')===q&&card.getAttribute('data-a0')===a&&card.getAttribute('data-b0')===(it.answer2||'');var sameHint=same&&card.getAttribute('data-h0')===(it.h||'');
     if(same){
@@ -2691,13 +2696,13 @@ async function uploadedValue(inp,file){
  if(inp.dataset.ref){try{return JSON.parse(inp.dataset.ref)}catch(e){}}
  return await uploadMediaFile(file,{quiz:true});
 }
-document.addEventListener('change',function(e){var t=e.target;if(t&&t.type==='file'&&t.closest&&t.closest('form[data-form="col"]'))startUpload(t)});
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.type==='file'&&t.closest&&(t.closest('form[data-form="col"]')||t.closest('.ed-q')))startUpload(t)});
 function studioStats(){
  var f=document.querySelector('form[data-form="col"]');if(!f)return;
  var total=0,filled=0;
  for(var i=0;i<CATS.length;i++){
   var sec=f.querySelector('[data-round="'+i+'"]'),n=0;
-  if(sec)Array.prototype.forEach.call(sec.querySelectorAll('.round-question'),function(c){var q=c.querySelector('textarea'),a=c.querySelector('[name^=answer]');if(q&&a&&a.value.trim()&&(q.value.trim()||i>=1&&i<=3))n++});
+  if(sec)Array.prototype.forEach.call(sec.querySelectorAll('.round-question'),function(c){var q=c.querySelector('textarea'),a=c.querySelector('[name^=answer]'),hasRebusMedia=Array.prototype.some.call(c.querySelectorAll('input[type=url]'),function(x){return !!x.value.trim()})||Array.prototype.some.call(c.querySelectorAll('input[type=file]'),function(x){return !!(x.files&&x.files.length)});if(q&&a&&a.value.trim()&&(q.value.trim()||i>=1&&i<=3||i===4&&hasRebusMedia))n++});
   total+=n;if(n)filled++;
   var b=document.getElementById('rt-count-'+i);if(b){b.textContent=n;b.parentNode.classList.toggle('has',n>0)}
  }
@@ -2706,19 +2711,22 @@ function studioStats(){
 document.addEventListener('input',function(e){if(e.target.closest&&e.target.closest('form[data-form="col"]'))studioStats()});
 function addRoundCard(ri){var box=$('#round-questions-'+ri);if(!box)return null;box.insertAdjacentHTML('beforeend',roundQuestion(ri,box.querySelectorAll('.round-question').length));var cs=box.querySelectorAll('.round-question');return cs[cs.length-1]}
 function bulkAdd(ri){
- var ta=$('#bulk-'+ri);if(!ta)return;var lines=ta.value.split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean),n=0;
+ var ta=$('#bulk-'+ri);if(!ta)return;var lines=ta.value.split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean),n=0,errors=[];
  var box=$('#round-questions-'+ri);
- lines.forEach(function(line){
-  var parts=line.indexOf('=>')>-1?line.split('=>'):line.split(/\t/);parts=parts.map(function(x){return x.trim()});
-  if(parts.length<2||!parts[0]||!parts[1])return;
-  var card=null;Array.prototype.some.call(box.querySelectorAll('.round-question'),function(c){var cq=c.querySelector('textarea'),ca=c.querySelector('[name^=answer]');if(!cq.value.trim()&&!ca.value.trim()){card=c;return true}});
+ lines.forEach(function(line,idx){
+  var parts=line.split('=>').map(function(x){return x.trim()});
+  if(parts.length<3){errors.push(idx+1);return}
+  var qpair=parts[0].split('||').map(function(x){return x.trim()}),apair=parts[1].split('||').map(function(x){return x.trim()}),alts=parts[2].split(/[;,]/).map(function(x){return x.trim()}).filter(Boolean);
+  if(!qpair[0]||!qpair[1]||!apair[0]||!apair[1]||alts.length<4){errors.push(idx+1);return}
+  var card=null;Array.prototype.some.call(box.querySelectorAll('.round-question'),function(c){var cq=c.querySelector('textarea[name^=q]'),ca=c.querySelector('input[name^=answer]');if(!cq.value.trim()&&!ca.value.trim()){card=c;return true}});
   if(!card)card=addRoundCard(ri);
-  card.querySelector('textarea').value=parts[0];card.querySelector('[name^=answer]').value=parts[1];
-  if(parts[2]){var mu=card.querySelector('[name^=media]');if(mu)mu.value=parts[2]}
+  card.querySelector('textarea[name^=q]').value=qpair[0];card.querySelector('[name^=qru]').value=qpair[1];
+  card.querySelector('input[name^=answer]').value=apair[0];card.querySelector('[name^=answerRu]').value=apair[1];card.querySelector('[name^=alts]').value=alts.join(', ');
+  if(parts[3]){var mu=card.querySelector('[name^=media]');if(mu)mu.value=parts[3]}
   n++;
  });
- if(n){ta.value='';toast(L(n+' ta savol qo‘shildi','Добавлено вопросов: '+n,n+' questions added'));studioStats();kqDraftSoon({target:box})}
- else toast(L('Format: Savol => Javob','Формат: Вопрос => Ответ','Format: Question => Answer'),4000);
+ if(n){ta.value='';toast(L(n+' ta ikki tilli savol qo‘shildi','Добавлено двуязычных вопросов: '+n,n+' bilingual questions added')+(errors.length?' · '+L('xato qatorlar: ','ошибочные строки: ','invalid lines: ')+errors.join(', '):''),7000);studioStats();kqDraftSoon({target:box})}
+ else toast(L('Format: O‘zbekcha savol || Русский вопрос => O‘zbekcha javob || Ответ по-русски => kamida 4 muqobil javob','Формат: Вопрос по-узбекски || Русский вопрос => Ответ по-узбекски || Ответ по-русски => минимум 4 варианта','Format: Uzbek question || Russian question => Uzbek answer || Russian answer => at least 4 alternatives'),7000);
 }
 /* Enter in an answer field jumps to the next question (adds one if this is the last) */
 document.addEventListener('keydown',function(e){
@@ -2921,7 +2929,7 @@ document.addEventListener('submit',async function(e){
      if(i===3){
       var imgAsset=await collectAsset(card,i,j,0);if(!imgAsset)throw new Error('Round 4 needs exactly 1 image for every question. Add an image link or upload one in question '+(j+1)+'.');
       mediaItems.push(imgAsset);
-     }else if(i===4){var charAsset=await collectAsset(card,i,j,0);if(charAsset)mediaItems.push(charAsset)}
+     }else if(i===4){var charAsset=await collectAsset(card,i,j,0);if(!charAsset)throw new Error(L('5-bosqichdagi har bir rebus savoliga rasm yoki media fayl yuklang. Savol ','Для каждого ребуса в 5-м раунде загрузите изображение или медиафайл. Вопрос ','Upload an image or media file for every Rebus question in Round 5. Question ')+(j+1)+'.');mediaItems.push(charAsset)}
      else{
       var rawUrl=fieldUrl('media'+i+'_'+j),upIn=card.querySelector('[name="upload'+i+'_'+j+'"]'),upFile=upIn&&upIn.files&&upIn.files[0];
       if(rawUrl&&upFile)throw new Error('Round '+(i+1)+', question '+(j+1)+': choose either a link or an uploaded file, not both.');
@@ -2929,11 +2937,11 @@ document.addEventListener('submit',async function(e){
       else if(rawUrl){media=i===1?(await smartMedia(rawUrl,true)).ref:normalizeMediaUrl(rawUrl)}
       if((i===1||i===2)&&!media)throw new Error('Please add the required image, audio or video (a link or a file) in round '+(i+1)+', question '+(j+1)+'.');
      }
-     var newItem={cat:i,q:q,answer:answer,media:media,mediaItems:mediaItems};var hint0=g('h'+i+'_'+j);if(hint0)newItem.h=hint0;items.push(newItem);sectionCount++;
+     var qru=String(card.querySelector('[name="qru'+i+'_'+j+'"]')?.value||'').trim(),answerRu=String(card.querySelector('[name="answerRu'+i+'_'+j+'"]')?.value||'').trim(),alts=String(card.querySelector('[name="alts'+i+'_'+j+'"]')?.value||'').split(/[;,]/).map(function(x){return x.trim()}).filter(Boolean);if(!qru||!answerRu||alts.length<4)throw new Error('Round '+(i+1)+', question '+(j+1)+': add the Russian question and answer plus at least 4 alternative answers.');var accepted=[answer,answerRu].concat(alts).filter(Boolean);var newItem={cat:i,q:q,qi:{uz:q,ru:qru,en:''},answer:Array.from(new Set(accepted)).join(', '),media:media,mediaItems:mediaItems};var hint0=g('h'+i+'_'+j);if(hint0)newItem.h=hint0;items.push(newItem);sectionCount++;
     }
    }
    curCard=null;
-   if(!items.length)throw new Error(L('Kamida bitta savol yozing.','Добавьте хотя бы один вопрос.','Add at least one question (a round can stay empty).'));
+   if(items.length<15)throw new Error(L('Viktorinada kamida 15 ta savol bo‘lishi kerak. Hozir: ','В викторине должно быть не менее 15 вопросов. Сейчас: ','Your quiz needs at least 15 questions. Current count: ')+items.length);
    if(FB_ON&&JSON.stringify(items).indexOf('idb://')>-1)throw new Error(L('Bir fayl faqat shu qurilmada saqlangan. Uni qayta yuklang.','Один файл сохранён только на этом устройстве. Загрузите его заново.','One file is stored only on this device. Please upload it again.'));
    if(JSON.stringify(items).length>900000)throw new Error('This collection is too large to save (pictures are stored inside it). Use links for some pictures or remove a few.');
    var title=g('title');if(!title){curCard=f.querySelector('[name=title]');throw new Error(L('To‘plam nomini kiriting.','Введите название подборки.','Please enter a collection title.'))}

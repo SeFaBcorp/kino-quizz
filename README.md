@@ -1,3 +1,6 @@
+## v52
+**Harry Potter theme music included.** The uploaded soundtrack is installed as `public/themes/music/wizard.mp3`, matching the existing Wizard School · Harry Potter theme. Choose the Wizard School profile and turn on the theme-music speaker button to play it. Browsers may require a click before audio starts.
+
 ## v51
 **Write questions for me.** Each round in the quiz studio has a box: type a topic, pick 3, 5 or 10, press *Write*. The drafts fill the question and answer boxes; check them, then add pictures or music where the round needs it. Owners and admins only (`POST /api/generate-questions`, same AI key as translations).
 **Question text is optional** in the picture, music and actors rounds (and in the rebus round when there is an image). A standard question is used.
@@ -218,3 +221,18 @@ as the page is parsed instead of after everything has loaded.
 Uzbek / Russian / English versions come from the AI (best quality, needs `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). If there is no key, or the AI is
 down, the server now uses a free machine translation instead of leaving English, so the Uzbek interface always shows Uzbek news. Stories that were saved
 in English before are translated on the next refresh (up to 40 per run). When the AI works again, new stories use it automatically.
+
+## Bilingual quiz authoring (Uzbek + Russian)
+
+The quiz studio now supports Uzbek and Russian text for each question and answer. In each question card, fill in the Uzbek question, Russian question, Uzbek answer, Russian answer, and at least four accepted alternative answers.
+
+Bulk paste format (one question per line):
+
+`Uzbek question || Русский вопрос => Uzbek answer || Ответ по-русски => alternative 1, alternative 2, alternative 3, alternative 4`
+
+A collection must contain at least 15 questions before it can be saved. Answer checking accepts Uzbek Latin/Cyrillic and common Russian/English keyboard-layout variants, in addition to the listed alternatives.
+
+
+### Rebus media uploads
+
+Round 5 (Rebus) accepts one uploaded image, video, or audio file per question, or a media URL. Media is required when saving a Rebus question. Uploads work in both the quiz creator and the Edit Collection screen; replacing an existing file is supported. The saved media is shown in solo quizzes and live rooms.
